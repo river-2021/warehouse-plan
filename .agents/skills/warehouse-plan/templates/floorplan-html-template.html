@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>货架布局平面图</title>
+<style>
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; margin: 20px; background: #f5f5f5; }
+  .card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  h2 { font-size: 15px; }
+  table { border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  td, th { border: 1px solid #ddd; padding: 4px 10px; text-align: left; }
+  .legend { display: flex; gap: 16px; font-size: 13px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .sw { width: 16px; height: 12px; display: inline-block; border: 1px solid #333; }
+  #meta { font-size: 13px; color: #555; line-height: 1.7; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>货架布局平面图</h1>
+    <div id="meta"><!-- 填入：项目名 / 生成日期 / 图名（整箱库区 或 拆零拣选库区）/ 统计口径 / 比例 --></div>
+  </div>
+
+  <div class="card">
+    <div class="legend">
+      <span><i class="sw" style="background:#4a90d9"></i>货架/货位</span>
+      <span><i class="sw" style="background:#e8e8e8"></i>作业通道</span>
+      <span><i class="sw" style="background:#f5a623"></i>拣选工作站</span>
+      <span><i class="sw" style="background:#7dbf7d"></i>高速路/主循环</span>
+      <span><i class="sw" style="background:#333"></i>墙体/边界</span>
+    </div>
+    <!-- 比例约定：SVG 坐标 1 单位 = 1 米；mm 数据 / 1000 后绘制 -->
+    <svg id="plan" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" width="100%">
+      <!-- 生成逻辑按图层顺序填充以下分组：
+           g#walls      墙体/边界（rect 描边）
+           g#grid       网格点/单元格（AGV 布局必需，小圆点或虚线格）
+           g#racks      货架（rect；托盘货架背靠背双排为一组矩形；AGV 为 pod 单元格矩形）
+           g#aisles     通道（rect 浅色底 + 单向箭头 line + marker）
+           g#stations   工作站（rect + 文本编号）
+           g#labels     尺寸标注（line + text，含总长总宽） -->
+    </svg>
+  </div>
+
+  <div class="card">
+    <h2>布局参数汇总</h2>
+    <table id="params">
+      <!-- 填入行示例（整箱）：货架组数 | L×D×H | 通道宽 | 背靠背排布 | 总占地长×宽 | 面积利用率 -->
+      <!-- 填入行示例（拆零）：pod尺寸 | 单元格尺寸 | 布局形式 | 工作站数 | 高速通道数 | 总占地长×宽 -->
+    </table>
+  </div>
+
+<script>
+// 生成逻辑约定：
+// 1) 所有几何计算参数在顶部集中定义为常量（单元尺寸、间距、排数/列数、通道宽、工作站数……），由规划结果填入
+// 2) 1 SVG 单位 = 1 米；矩形用 <rect>，标注用 <text>（字号取 viewBox 尺寸的 1.2%~2%，保证可读）
+// 3) 托盘货架：背靠背双排（2×D）+ 前后通道为一组重复单元，沿纵深拼接 N 跨
+// 4) AGV 布局：先画单元格网格，再在格内落 pod，最后叠加工作站、高速路与单向箭头
+// 5) 必须画出总体长宽的尺寸标注线，并标注比例尺（如 1 格 = 1m）
+</script>
+</body>
+</html>
