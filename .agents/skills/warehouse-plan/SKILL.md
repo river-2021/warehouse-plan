@@ -41,5 +41,8 @@ description: 仓库库区规划：整箱（托盘货架）库区与拆零拣选�
 | references/workflow.md | 完整 SOP：输入数据契约、步骤0-3、默认参数表 |
 | references/pallet-rack-rules.md | 托盘货架规格计算公式 + 布局规则（步骤2用） |
 | references/gtp-agv-rules.md | 货到人 AGV 货架布局规则（步骤3用） |
-| templates/floorplan-html-template.html | 布局平面图 HTML/SVG 模板 |
-| templates/output-specs.md | Excel 各 sheet 结构 + DXF 导出规范 |
+| templates/warehouse-params.json | **唯一参数源**：全部尺寸/分类规则/图层色/配色（项目覆盖写项目 params.json） |
+| templates/params_loader.py | 参数加载器：技能默认 ← 深度合并项目覆盖 + 派生值计算 |
+| templates/report-html-template.html | 数据分析/规划汇总报告模板（暖色报告风 + ECharts） |
+| templates/floorplan-html-template.html | 布局平面图模板（布局 JSON + 浏览器端动态绘制） |
+| templates/output-specs.md | HTML 报告规范 + Excel 各 sheet 结构 + DXF 导出规范 |

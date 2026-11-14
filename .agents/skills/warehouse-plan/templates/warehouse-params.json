@@ -1,0 +1,67 @@
+{
+  "meta": {
+    "version": 1,
+    "unit": "mm",
+    "note": "全链路唯一参数源：规则/规范文档引用本文件；生成脚本经 params_loader 合并项目覆盖后使用；floorplan 模板通过 __PARAMS__ 注入同一份合并参数。禁止在其他文件写死具体尺寸/颜色。"
+  },
+  "pallet_rack": {
+    "pallet": { "L": 1200, "D": 1000, "H": 1100 },
+    "pallets_per_layer": 2,
+    "layers": 5,
+    "gaps": { "pallet": 100, "layer": 100, "top": 500, "beam": 120 },
+    "hole_pitch": 75,
+    "upright_width": 89.686,
+    "depth_outer": 1045.882,
+    "depth_inner": 980.108,
+    "bay_clear": 2481.3,
+    "back_to_back_gap": 418.353,
+    "aisle_width": 3310.914,
+    "diag_offset": 32.887
+  },
+  "agv": {
+    "pod": { "W": 1219, "D": 1021 },
+    "cell_pitch": { "x": 1353.0, "y": 1153.462 },
+    "pod_frame": { "W": 1350, "D": 1147 },
+    "grid_marker": { "inner": 101, "outer": 203, "fill_whole_zone": true },
+    "cluster": { "cols": 6, "rows": 3 },
+    "lanes": 6,
+    "station": { "h": 1800, "w": 1900, "pitch": 2100, "pcs_per_hour": 275 },
+    "class_rules": {
+      "A": { "form": "托盘", "face": "单面", "per_face": 1, "per_rack": 1, "min_boxes": 10, "std": "周转 ≥10 箱" },
+      "B": { "form": "托盘", "face": "单面", "per_face": 2, "per_rack": 2, "min_boxes": 5, "std": "周转 5~9 箱" },
+      "C": { "form": "托盘", "face": "双面", "per_face": 2, "per_rack": 4, "min_boxes": 2, "std": "周转 2~4 箱" },
+      "D": { "form": "四层层板", "face": "双面", "per_face": 8, "per_rack": 16, "min_boxes": 1, "std": "周转 1 箱（含零动销）" }
+    }
+  },
+  "layout": {
+    "need_slots": 5665,
+    "pairs": 15,
+    "bays_per_run": 19,
+    "method": "a"
+  },
+  "layers_aci": {
+    "WALL": 7,
+    "货架": 2,
+    "GEEK+": 5,
+    "AGV": 251,
+    "工作台": 2,
+    "通道": 8,
+    "集货分拣": 1,
+    "钢柱": 4,
+    "TEXT": 7
+  },
+  "colors_html": {
+    "rack": "#D97706",
+    "rack_id": "#7C2D12",
+    "pod": "#4a90d9",
+    "pod_id": "#1d4ed8",
+    "grid": "#8a8a8a",
+    "station_fill": "#FDBA74",
+    "station_stroke": "#EA580C",
+    "station_text": "#7C2D12",
+    "aisle": "#F5F5F4",
+    "highway": "#CCFBF1",
+    "wall": "#1C1917",
+    "label": "#1C1917"
+  }
+}

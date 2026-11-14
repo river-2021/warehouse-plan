@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__REPORT_TITLE__ · 仓库库区规划</title>
+<!-- ECharts 固定版本 CDN（唯一外部依赖；离线打开时图表区显示提示，表格数值不受影响） -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<style>
+  /* ═══ 暖色报告风设计 token（与 floorplan-html-template.html 同源，禁止改动取值） ═══ */
+  :root{
+    --bg:#FAF9F7; --paper:#FFFFFF;
+    --ink:#1C1917; --ink-2:#57534E; --ink-3:#A8A29E;
+    --line:#E7E5E4; --head:#F5F5F4;
+    --accent:#D97706; --accent-2:#EA580C; --teal:#0D9488;
+    --note-bg:#FFFBEB; --note-line:#FCD34D; --danger:#B91C1C;
+    --serif:Georgia,"Times New Roman","Noto Serif SC","Songti SC","SimSun",serif;
+    --sans:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.65}
+  .page{max-width:1100px;margin:0 auto;padding:36px 28px 60px}
+  .report-head{border-bottom:2px solid var(--ink);position:relative;margin-bottom:22px;padding-bottom:14px}
+  .report-head::after{content:"";position:absolute;left:0;bottom:-2px;width:64px;height:2px;background:var(--accent)}
+  .kicker{font-size:12px;letter-spacing:.18em;color:var(--accent);font-weight:700;margin-bottom:6px}
+  h1{font-family:var(--serif);font-size:26px;margin:0 0 8px;font-weight:700}
+  .meta{font-size:12.5px;color:var(--ink-3);margin:0}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin-bottom:18px;box-shadow:0 1px 2px rgba(28,25,23,.05)}
+  h2{font-family:var(--serif);font-size:19px;margin:0 0 14px;padding-left:12px;border-left:4px solid var(--accent);font-weight:700}
+  h3{font-size:15px;margin:18px 0 8px;color:var(--ink-2)}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin:10px 0}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:right;font-variant-numeric:tabular-nums}
+  th:first-child,td:first-child{text-align:left}
+  th{background:var(--head);font-weight:600;color:var(--ink-2)}
+  tbody tr:nth-child(even){background:#FCFBF9}
+  tr.sum td{font-weight:700;background:#FFF7ED}
+  table.kv td:first-child{width:34%;color:var(--ink-2)}
+  table.kv td{text-align:left}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:6px 0 14px}
+  .kpi{background:#FFFDF8;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:10px;padding:12px 14px}
+  .kpi.pick{border-top-color:var(--teal)}
+  .kpi-label{font-size:12px;color:var(--ink-2)}
+  .kpi-num{font-size:26px;font-weight:700;letter-spacing:.01em;margin:2px 0}
+  .kpi-sub{font-size:11.5px;color:var(--ink-3)}
+  .chart{width:100%;height:340px}
+  .chart-offline{margin:0;padding:24px;text-align:center;font-size:13px;color:var(--ink-3);border:1px dashed var(--line);border-radius:8px}
+  .note{background:var(--note-bg);border:1px solid var(--note-line);border-radius:8px;padding:12px 16px;font-size:13px;margin:12px 0}
+  .note b{color:var(--accent-2)}
+  .warn,.warn b{color:var(--danger)}
+  ul.pending{font-size:13.5px;line-height:2;padding-left:2px;list-style:none;margin:8px 0}
+  ul.pending li::before{content:"▸";color:var(--accent);margin-right:8px;font-weight:700}
+  ul.pending li.warn::before{content:"▲";color:var(--danger);font-size:10px}
+  .foot{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-3);text-align:center}
+  .small{font-size:12.5px;color:var(--ink-3)}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="report-head">
+    <div class="kicker">WAREHOUSE PLAN · __STEP__</div>
+    <h1>__REPORT_TITLE__</h1>
+    <p class="meta">项目：__PROJECT__ ｜ 生成时间：__TIME__ ｜ 数据源：__SOURCE__</p>
+  </header>
+
+  <!-- ═══ 一、统计口径说明（每份报告必含）═══ -->
+  <section class="card">
+    <h2>一、统计口径说明</h2>
+    <table class="kv">
+      <!-- 行按报告类型取用：规划范围 / 统计区间 / 整箱拆零划分 / 订单归属 / 货位口径 / 周转统计区间 / 已知数据缺失 -->
+      <tr><td>__KEY__</td><td>__VALUE__</td></tr>
+    </table>
+  </section>
+
+  <!-- ═══ 二、基本信息 / 规划汇总（成对指标两侧齐全：整箱/拆零 各一张 KPI 卡，绝对数+占比）═══ -->
+  <section class="card">
+    <h2>二、基本信息</h2>
+    <div class="kpis">
+      <!-- KPI 卡模式示例（步骤1 为 6 张：订单数/订单行数/订单件数 × 整箱/拆零）：
+           整箱卡默认琥珀顶边（.kpi），拆零卡加 .pick 青顶边；步骤2/3 按同模式替换指标 -->
+      <div class="kpi"><div class="kpi-label">整箱订单数</div><div class="kpi-num">__N__</div><div class="kpi-sub">占比 __P__% ｜ 总量 __T__</div></div>
+      <div class="kpi pick"><div class="kpi-label">拆零订单数（含混合单）</div><div class="kpi-num">__N__</div><div class="kpi-sub">占比 __P__% ｜ 总量 __T__</div></div>
+      <div class="kpi"><div class="kpi-label">整箱订单行数</div><div class="kpi-num">__N__</div><div class="kpi-sub">占比 __P__% ｜ 总量 __T__</div></div>
+      <div class="kpi pick"><div class="kpi-label">拆零订单行数</div><div class="kpi-num">__N__</div><div class="kpi-sub">占比 __P__% ｜ 总量 __T__</div></div>
+      <div class="kpi"><div class="kpi-label">整箱件数</div><div class="kpi-num">__N__</div><div class="kpi-sub">占比 __P__% ｜ 总量 __T__</div></div>
+      <div class="kpi pick"><div class="kpi-label">拆零件数</div><div class="kpi-num">__N__</div><div class="kpi-sub">占比 __P__% ｜ 总量 __T__</div></div>
+    </div>
+    <table>
+      <tr><th>指标</th><th>数值</th><th>说明</th></tr>
+      <!-- 表格与 KPI 卡数值一致；每个图表出现的指标必须能在此页表格中找到绝对数 -->
+      <tr><td>__METRIC__</td><td>__VALUE__</td><td>__NOTE__</td></tr>
+    </table>
+    <!-- 成对占比图：整箱=琥珀 拆零=青（SEM 语义色）；图仅辅助，绝对数以表格为准 -->
+    <div id="chart-share" class="chart"></div>
+    <p class="note"><b>解读</b>：__TEXT__</p>
+  </section>
+
+  <!-- ═══ 三、特征/明细章节（逐日表、长表等；长表 >50 行用 Top-N 或分页并注明完整清单在 Excel）═══ -->
+  <section class="card">
+    <h2>三、__SECTION__</h2>
+    <div id="chart-trend" class="chart"></div>
+    <table>
+      <tr><th>__COL__</th></tr>
+      <!-- ... -->
+    </table>
+    <p class="small">完整清单见 Excel：__XLSX__ ｜ sheet：__SHEET__</p>
+  </section>
+
+  <!-- ═══ 四、待确认项清单（每份报告必含，如有；阻塞项加 class="warn"）═══ -->
+  <section class="card">
+    <h2>四、待确认项</h2>
+    <ul class="pending">
+      <li class="warn">__BLOCKING_ITEM__</li>
+      <li>__ITEM__</li>
+    </ul>
+  </section>
+
+  <footer class="foot">仓库库区规划 · __PROJECT__ ｜ 本报告由 warehouse-plan skill 生成</footer>
+</div>
+
+<script>
+/* ══════════ 数据注入区：生成脚本以统计 JSON 替换 __DATA__ ══════════ */
+const DATA = __DATA__;
+
+/* ══════════ ECharts 公共配置（所有图表统一套用，禁止另配配色与字体） ══════════ */
+const PALETTE = ['#D97706', '#0D9488', '#EA580C', '#78716C', '#B45309', '#A16207', '#F59E0B', '#44403C'];
+const SEM = { case: '#D97706', pick: '#0D9488' };   /* 语义色：整箱=琥珀，拆零=青 */
+const FONT = "-apple-system,'PingFang SC','Microsoft YaHei',sans-serif";
+const fmt = v => (typeof v === 'number' ? v.toLocaleString('zh-CN') : v);
+const BASE = {
+  color: PALETTE,
+  textStyle: { fontFamily: FONT, color: '#57534E' },
+  grid: { left: 64, right: 28, top: 46, bottom: 46 },
+  tooltip: {
+    trigger: 'axis',
+    backgroundColor: '#1C1917', borderWidth: 0,
+    textStyle: { color: '#FAF9F7', fontSize: 12 },
+    valueFormatter: fmt,
+  },
+  legend: { top: 8, icon: 'roundRect', itemWidth: 12, itemHeight: 8, itemGap: 18 },
+};
+const charts = [];
+function makeChart(id, opt) {
+  const box = document.getElementById(id);
+  if (!box) return null;
+  if (!window.echarts) {
+    box.innerHTML = '<p class="chart-offline">图表需联网加载 ECharts CDN（数值以本页表格为准）</p>';
+    return null;
+  }
+  const c = echarts.init(box);
+  c.setOption(Object.assign({}, BASE, opt));
+  charts.push(c);
+  return c;
+}
+window.addEventListener('resize', () => charts.forEach(c => c.resize()));
+
+/* ══════════ 货架组多层剖面示意图（步骤2 报告专用；数据驱动，viewBox 由内容包围盒自动计算，不会裁切） ══════════
+   用法：容器放 <div id="rack-section" style="width:420px;max-width:100%;margin:6px auto"></div>
+   调用：drawRackSection('rack-section', DATA.rackSection)
+   cfg 字段（单位 mm，数值型）：
+     L: 2700, H: 6900,               // 横梁内径长 / 货架总高（H 缺省按层高自动推算）
+     levels: 5, palletsPerLevel: 2,  // 层数 / 每层托盘位
+     palletW: 1200, palletH: 1100,   // 托盘含货 宽 / 高
+     gap: 100, beamH: 120, topClear: 500  // 安全间隙 / 横梁高 / 顶层净空 */
+function drawRackSection(id, cfg) {
+  const host = document.getElementById(id);
+  if (!host || !cfg) return null;
+  const NS2 = 'http://www.w3.org/2000/svg';
+  const M = v => v / 1000;                                   // mm → m
+  const lv = cfg.levels || 5, ppl = cfg.palletsPerLevel || 2;
+  const pw = M(cfg.palletW || 1200), ph = M(cfg.palletH || 1100);
+  const gp = M(cfg.gap || 100), bh = M(cfg.beamH || 120), tc = M(cfg.topClear || 500);
+  const L = M(cfg.L || ppl * (pw + gp) + gp);                 // 缺省按托盘布置推算
+  const pitch = ph + gp + bh;                                 // 层高（托盘+间隙+横梁）
+  const H = Math.max(M(cfg.H || 0), (lv - 1) * pitch + ph + tc);
+  const FS = 0.26;                                            // 字号（m）
+  const estW = s => [...String(s)].reduce((a, c) => a + (/[\u2E80-\u9FFF\uFF00-\uFFEF]/.test(c) ? 1 : 0.62), 0) * FS;
+
+  let svg = host.tagName && host.tagName.toLowerCase() === 'svg' ? host : null;
+  if (!svg) { svg = document.createElementNS(NS2, 'svg'); host.appendChild(svg); }
+  svg.setAttribute('style', 'display:block;width:420px;max-width:100%;margin:6px auto');
+  const G = document.createElementNS(NS2, 'g');
+  G.setAttribute('font-size', FS);
+  G.setAttribute('font-family', FONT);
+  G.setAttribute('fill', '#57534E');
+  svg.appendChild(G);
+  const E = (n, at, txt) => {
+    const e = document.createElementNS(NS2, n);
+    for (const k in at) e.setAttribute(k, at[k]);
+    if (txt != null) e.textContent = txt;
+    G.appendChild(e);
+    return e;
+  };
+  const up = y => -y;                                        // y 向上为正 → SVG 取负
+
+  /* 横梁（levels-1 根） */
+  for (let k = 1; k < lv; k++)
+    E('line', { x1: 0, y1: up(k * pitch), x2: L, y2: up(k * pitch), stroke: '#B45309', 'stroke-width': 0.09 });
+  /* 各层托盘（含货） */
+  for (let i = 0; i < lv; i++)
+    for (let j = 0; j < ppl; j++)
+      E('rect', { x: gp + j * (pw + gp), y: up(i * pitch + ph), width: pw, height: ph,
+        fill: '#FDE68A', stroke: '#D97706', 'stroke-width': 0.04 });
+  /* 立柱 + 地面线 */
+  E('line', { x1: 0, y1: 0, x2: 0, y2: up(H), stroke: '#78716C', 'stroke-width': 0.12 });
+  E('line', { x1: L, y1: 0, x2: L, y2: up(H), stroke: '#78716C', 'stroke-width': 0.12 });
+  E('line', { x1: -0.3, y1: 0, x2: L + 0.3, y2: 0, stroke: '#78716C', 'stroke-width': 0.06 });
+
+  /* 标注：右侧逐层 + 地面 + 顶层净空；左侧 H；底部 L */
+  for (let i = 0; i < lv; i++)
+    E('text', { x: L + 0.3, y: up(i * pitch + ph + 0.05) }, '层' + (i + 1));
+  E('text', { x: L + 0.3, y: up(0.05) }, '地面（首层落地）');
+  const topTxt = '顶层净空 ' + (cfg.topClear || 500);
+  E('text', { x: L + 0.3, y: up(H + 0.2) }, topTxt);
+  const hTxt = 'H=' + Math.round(H * 1000);
+  E('text', { x: -0.15, y: up(H / 2), 'text-anchor': 'end' }, hTxt);
+  const lTxt = 'L=' + Math.round(L * 1000) + '（内径）：' + ppl + ' 托盘 ×' + (cfg.palletW || 1200)
+    + ' + ' + (ppl + 1) + ' 间隙 ×' + (cfg.gap || 100);
+  E('text', { x: L / 2, y: 0.55, 'text-anchor': 'middle' }, lTxt);
+
+  /* viewBox = 全部内容（含标注文字）包围盒 + 边距，自动包络杜绝裁切 */
+  const rW = Math.max(estW(topTxt), estW('地面（首层落地）'), estW('层' + lv));
+  let minX = -(0.15 + estW(hTxt) + 0.35);
+  const maxX = L + 0.3 + rW + 0.35;
+  const maxY = H + 0.2 + FS + 0.15;
+  const minY = -(0.55 + FS + 0.15);
+  minX = Math.min(minX, L / 2 - estW(lTxt) / 2 - 0.3);       // 底部 L 标注不越界
+  const r2 = v => Math.round(v * 100) / 100;                  // viewBox 数值取 2 位小数
+  svg.setAttribute('viewBox', r2(minX) + ' ' + r2(up(maxY)) + ' ' + r2(maxX - minX) + ' ' + r2(maxY - minY));
+  return svg;
+}
+
+/* ══════════ 图表示例（复制改造后使用；每个图表必须与同节表格数值同现） ══════════ */
+
+/* A. 整箱/拆零占比（横向百分比堆叠；data 用 {value:占比, abs:绝对数}，tooltip 两者同显）
+makeChart('chart-share', {
+  tooltip: { trigger: 'item', formatter: p => `${p.seriesName} · ${p.name}：${fmt(p.data.abs)}（${p.value}%）` },
+  xAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
+  yAxis: { type: 'category', data: DATA.share.cats },
+  series: [
+    { name: '整箱', type: 'bar', stack: 't', barWidth: '46%', color: SEM.case,
+      label: { show: true, position: 'inside', formatter: '{c}%', color: '#fff' },
+      data: DATA.share.case },
+    { name: '拆零', type: 'bar', stack: 't', color: SEM.pick,
+      label: { show: true, position: 'inside', formatter: '{c}%', color: '#fff' },
+      data: DATA.share.pick },
+  ],
+});
+*/
+
+/* B. 逐日订单数/行数（柱+线 双轴 + dataZoom）
+makeChart('chart-trend', {
+  legend: { data: ['订单数', '订单行数'] },
+  xAxis: { type: 'category', data: DATA.daily.dates },
+  yAxis: [{ type: 'value' }, { type: 'value' }],
+  dataZoom: [{ type: 'slider', height: 18, bottom: 8 }],
+  series: [
+    { name: '订单数', type: 'bar', color: SEM.case, data: DATA.daily.orders },
+    { name: '订单行数', type: 'line', yAxisIndex: 1, color: SEM.pick, symbolSize: 5 },
+  ],
+});
+*/
+
+/* C. 逐小时推单帕累托（柱+折线，右轴累计占比 0~100%）
+makeChart('chart-pareto', {
+  legend: { data: ['平均推单量', '代表日推单量', '累计占比'] },
+  xAxis: { type: 'category', data: DATA.hours },
+  yAxis: [{ type: 'value' }, { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } }],
+  series: [
+    { name: '平均推单量', type: 'bar', color: SEM.case, data: DATA.avgHour },
+    { name: '代表日推单量', type: 'bar', color: '#F59E0B', data: DATA.peakHour },
+    { name: '累计占比', type: 'line', yAxisIndex: 1, color: '#B91C1C', symbolSize: 5,
+      tooltip: { valueFormatter: v => v + '%' } },
+  ],
+});
+*/
+
+/* D. 货架组多层剖面示意（步骤2 报告；容器见 drawRackSection 注释，禁止手写静态 SVG 剖面图）
+   DATA.rackSection = { L: 2700, H: 6900, levels: 5, palletsPerLevel: 2,
+                        palletW: 1200, palletH: 1100, gap: 100, beamH: 120, topClear: 500 };
+   drawRackSection('rack-section', DATA.rackSection);
+*/
+</script>
+</body>
+</html>

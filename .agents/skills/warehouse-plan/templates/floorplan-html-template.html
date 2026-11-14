@@ -1,62 +1,382 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<title>货架布局平面图</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__PLAN_TITLE__ · 布局平面图</title>
 <style>
-  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; margin: 20px; background: #f5f5f5; }
-  .card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
-  h1 { font-size: 18px; margin: 0 0 8px; }
-  h2 { font-size: 15px; }
-  table { border-collapse: collapse; font-size: 13px; margin-top: 8px; }
-  td, th { border: 1px solid #ddd; padding: 4px 10px; text-align: left; }
-  .legend { display: flex; gap: 16px; font-size: 13px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
-  .legend span { display: inline-flex; align-items: center; gap: 4px; }
-  .sw { width: 16px; height: 12px; display: inline-block; border: 1px solid #333; }
-  #meta { font-size: 13px; color: #555; line-height: 1.7; }
+  /* ═══ 暖色报告风设计 token（与 report-html-template.html 同源，禁止改动取值） ═══ */
+  :root{
+    --bg:#FAF9F7; --paper:#FFFFFF;
+    --ink:#1C1917; --ink-2:#57534E; --ink-3:#A8A29E;
+    --line:#E7E5E4; --head:#F5F5F4;
+    --accent:#D97706; --accent-2:#EA580C; --teal:#0D9488;
+    --danger:#B91C1C;
+    --serif:Georgia,"Times New Roman","Noto Serif SC","Songti SC","SimSun",serif;
+    --sans:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.65}
+  .page{max-width:1100px;margin:0 auto;padding:36px 28px 60px}
+  .report-head{border-bottom:2px solid var(--ink);position:relative;margin-bottom:22px;padding-bottom:14px}
+  .report-head::after{content:"";position:absolute;left:0;bottom:-2px;width:64px;height:2px;background:var(--accent)}
+  .kicker{font-size:12px;letter-spacing:.18em;color:var(--accent);font-weight:700;margin-bottom:6px}
+  h1{font-family:var(--serif);font-size:26px;margin:0 0 8px;font-weight:700}
+  .meta{font-size:12.5px;color:var(--ink-3);margin:0}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin-bottom:18px;box-shadow:0 1px 2px rgba(28,25,23,.05)}
+  h2{font-family:var(--serif);font-size:19px;margin:0 0 14px;padding-left:12px;border-left:4px solid var(--accent);font-weight:700}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin:10px 0}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:right;font-variant-numeric:tabular-nums}
+  th:first-child,td:first-child{text-align:left}
+  th{background:var(--head);font-weight:600;color:var(--ink-2)}
+  .planbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;align-items:center}
+  .legend label{cursor:pointer;user-select:none;display:inline-flex;align-items:center;gap:5px}
+  .legend input{accent-color:var(--accent)}
+  .sw{display:inline-block;width:14px;height:11px;border:1px solid rgba(28,25,23,.35);border-radius:3px}
+  .toolbar{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink-2)}
+  .toolbar button{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:4px 12px;font-size:13px;cursor:pointer;color:var(--ink)}
+  .toolbar button:hover{border-color:var(--accent);color:#B45309}
+  #zoom-val{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+  .stage{border:1px solid var(--line);border-radius:10px;background:#FFFDF9;overflow:hidden;cursor:grab}
+  .stage:active{cursor:grabbing}
+  .stage svg{display:block;width:100%;height:auto;min-height:420px}
+  .off{display:none}
+  .tip{font-size:12px;color:var(--ink-3);margin:8px 2px 0}
+  svg text{font-family:var(--sans)}
+  .foot{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-3);text-align:center}
 </style>
 </head>
 <body>
-  <div class="card">
-    <h1>货架布局平面图</h1>
-    <div id="meta"><!-- 填入：项目名 / 生成日期 / 图名（整箱库区 或 拆零拣选库区）/ 统计口径 / 比例 --></div>
-  </div>
+<div class="page">
 
-  <div class="card">
-    <div class="legend">
-      <span><i class="sw" style="background:#4a90d9"></i>货架/货位</span>
-      <span><i class="sw" style="background:#e8e8e8"></i>作业通道</span>
-      <span><i class="sw" style="background:#f5a623"></i>拣选工作站</span>
-      <span><i class="sw" style="background:#7dbf7d"></i>高速路/主循环</span>
-      <span><i class="sw" style="background:#333"></i>墙体/边界</span>
+  <header class="report-head">
+    <div class="kicker">WAREHOUSE PLAN · __STEP__</div>
+    <h1>__PLAN_TITLE__</h1>
+    <p class="meta">项目：__PROJECT__ ｜ 生成日期：__DATE__ ｜ 比例：1 SVG 单位 = 1 m（mm 数据 ÷1000）｜ 坐标：原点西南角，X 东 Y 北（与 DXF 一致）</p>
+  </header>
+
+  <section class="card">
+    <div class="planbar">
+      <div class="legend" id="legend">
+        <!-- 图层开关（固定七层，勿增删；与 JSON 键一一对应）；色块颜色由参数注入 -->
+        <label><input type="checkbox" data-t="walls" checked><span class="sw" data-sw="wall"></span>墙体</label>
+        <label><input type="checkbox" data-t="racks" checked><span class="sw" data-sw="rack_outline"></span>货架</label>
+        <label><input type="checkbox" data-t="aisles" checked><span class="sw" data-sw="aisle"></span>通道</label>
+        <label><input type="checkbox" data-t="highways" checked><span class="sw" data-sw="highway"></span>高速路</label>
+        <label><input type="checkbox" data-t="stations" checked><span class="sw" data-sw="station_fill"></span>工作站</label>
+        <label><input type="checkbox" data-t="grid"><span class="sw" data-sw="grid"></span>网格点</label>
+        <label><input type="checkbox" data-t="labels" checked><span class="sw" data-sw="label"></span>标注</label>
+        <span id="zone-legend" class="legend" style="gap:12px"></span>
+      </div>
+      <div class="toolbar">
+        <button id="zoom-out" title="缩小">−</button>
+        <span id="zoom-val">100%</span>
+        <button id="zoom-in" title="放大">＋</button>
+        <button id="zoom-reset">复位视图</button>
+      </div>
     </div>
-    <!-- 比例约定：SVG 坐标 1 单位 = 1 米；mm 数据 / 1000 后绘制 -->
-    <svg id="plan" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" width="100%">
-      <!-- 生成逻辑按图层顺序填充以下分组：
-           g#walls      墙体/边界（rect 描边）
-           g#grid       网格点/单元格（AGV 布局必需，小圆点或虚线格）
-           g#racks      货架（rect；托盘货架背靠背双排为一组矩形；AGV 为 pod 单元格矩形）
-           g#aisles     通道（rect 浅色底 + 单向箭头 line + marker）
-           g#stations   工作站（rect + 文本编号）
-           g#labels     尺寸标注（line + text，含总长总宽） -->
-    </svg>
-  </div>
+    <div class="stage" id="stage"><svg id="plan" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <p class="tip">滚轮缩放（以鼠标为中心） · 拖拽平移 · 悬停实体查看详情（排号 / 跨数 / 容量 / 编号）</p>
+  </section>
 
-  <div class="card">
+  <section class="card">
     <h2>布局参数汇总</h2>
-    <table id="params">
-      <!-- 填入行示例（整箱）：货架组数 | L×D×H | 通道宽 | 背靠背排布 | 总占地长×宽 | 面积利用率 -->
-      <!-- 填入行示例（拆零）：pod尺寸 | 单元格尺寸 | 布局形式 | 工作站数 | 高速通道数 | 总占地长×宽 -->
+    <table>
+      <tr><th>项目</th><th>数值</th></tr>
+      <!-- 填入（整箱）：货位需求/容量、货架组数、单组规格 L×D×H、排布规则、纵向构成、占地、面积利用率、待确认项
+          填入（拆零）：布局形式、pod/单元格尺寸、存储排布、分区、工作站、高速通道、占地、产能校核、待确认项 -->
+      <tr><td>__ITEM__</td><td>__VALUE__</td></tr>
     </table>
-  </div>
+  </section>
+
+  <footer class="foot">仓库库区规划 · __PROJECT__ ｜ 本平面图由 warehouse-plan skill 生成（数据驱动动态绘制）</footer>
+</div>
 
 <script>
-// 生成逻辑约定：
-// 1) 所有几何计算参数在顶部集中定义为常量（单元尺寸、间距、排数/列数、通道宽、工作站数……），由规划结果填入
-// 2) 1 SVG 单位 = 1 米；矩形用 <rect>，标注用 <text>（字号取 viewBox 尺寸的 1.2%~2%，保证可读）
-// 3) 托盘货架：背靠背双排（2×D）+ 前后通道为一组重复单元，沿纵深拼接 N 跨
-// 4) AGV 布局：先画单元格网格，再在格内落 pod，最后叠加工作站、高速路与单向箭头
-// 5) 必须画出总体长宽的尺寸标注线，并标注比例尺（如 1 格 = 1m）
+/* ══════════ 数据注入区 ══════════
+   __DATA__   ：布局 JSON（结构契约见 output-specs.md），DXF 坐标系（米），原点西南角、X 东、Y 北；模板内部翻转 Y 轴
+   __PARAMS__ ：合并后的参数（warehouse-params.json ← 项目覆盖），所有尺寸/颜色一律从这里取，模板内不写死数值 */
+const DATA = __DATA__;
+const P = __PARAMS__;
+const C = P.colors_html;
+const PR = P.pallet_rack, AG = P.agv;
+const svg = document.getElementById('plan');
+const NS = 'http://www.w3.org/2000/svg';
+const W = DATA.building.w, H = DATA.building.h, PAD = 8;
+svg.setAttribute('viewBox', -PAD + ' ' + -PAD + ' ' + (W + 2 * PAD) + ' ' + (H + 2 * PAD));
+
+const fy = y => H - y;                                   /* DXF Y(北) → 屏幕 Y(下) */
+const MM = v => v / 1000;                                /* mm → m */
+const zoneColor = {};
+(DATA.zones || []).forEach(z => { zoneColor[z.name] = z.color; });
+
+/* 图例色块由参数着色 */
+(function paintLegend() {
+  const map = { wall: C.wall, aisle: C.aisle, highway: C.highway, station_fill: C.station_fill, grid: C.grid, label: '#FFFFFF' };
+  document.querySelectorAll('.sw[data-sw]').forEach(s => {
+    const k = s.dataset.sw;
+    if (k === 'rack_outline') { s.style.background = '#FFFDF9'; s.style.borderColor = C.rack; s.style.borderWidth = '1.5px'; }
+    else s.style.background = map[k] || '#fff';
+  });
+})();
+
+function el(n, at, parent) {
+  const e = document.createElementNS(NS, n);
+  for (const k in at) e.setAttribute(k, at[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+function tip(node, text) { if (text) { const t = el('title', {}, node); t.textContent = text; } }
+function box(b) { return { x: b[0], y: fy(b[1] + b[3]), w: b[2], h: b[3] }; }   /* [x,y,w,h] → 屏幕矩形 */
+
+/* ── 箭头 marker ── */
+const defs = el('defs', {});
+const mk = el('marker', { id: 'arr', markerWidth: 6, markerHeight: 6, refX: 5, refY: 3, orient: 'auto' }, defs);
+el('path', { d: 'M0,0 L6,3 L0,6 z', fill: '#78716C' }, mk);
+
+/* ── 图层分组（绘制顺序即数组顺序：底 → 顶）── */
+const root = el('g', { id: 'root' });
+const L = {};
+['walls', 'grid', 'aisles', 'highways', 'racks', 'stations', 'labels', 'dims'].forEach(
+  id => { L[id] = el('g', { id: 'g-' + id }, root); });
+
+/* ── 墙体 / 建筑边界 ── */
+(DATA.walls || []).forEach(w => {
+  const b = box(w.box);
+  tip(el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: 'none',
+    stroke: C.wall, 'stroke-width': 0.3, 'vector-effect': 'non-scaling-stroke' }, L.walls), w.tip);
+});
+
+/* ── 网格点：米字格（内方框+对角线+中线）+ 外方框（双层标记），尺寸参数驱动 ── */
+(function drawGridMarkers() {
+  if (!(DATA.grids || []).length) return;
+  const mi = MM(AG.grid_marker.inner) / 2, mo = MM(AG.grid_marker.outer) / 2;
+  const st = { stroke: C.grid, 'stroke-width': 0.02, fill: 'none', 'vector-effect': 'non-scaling-stroke' };
+  (DATA.grids).forEach(g => {
+    const cx = g[0], cy = fy(g[1]);
+    el('rect', Object.assign({ x: cx - mo, y: cy - mo, width: mo * 2, height: mo * 2 }, st), L.grid);
+    el('rect', Object.assign({ x: cx - mi, y: cy - mi, width: mi * 2, height: mi * 2 }, st), L.grid);
+    el('line', Object.assign({ x1: cx - mi, y1: cy - mi, x2: cx + mi, y2: cy + mi }, st), L.grid);
+    el('line', Object.assign({ x1: cx + mi, y1: cy - mi, x2: cx - mi, y2: cy + mi }, st), L.grid);
+    el('line', Object.assign({ x1: cx - mi, y1: cy, x2: cx + mi, y2: cy }, st), L.grid);
+    el('line', Object.assign({ x1: cx, y1: cy - mi, x2: cx, y2: cy + mi }, st), L.grid);
+  });
+})();
+
+/* ── 通道 / 高速路：浅色底 + 单向箭头 ── */
+function laneSet(list, group, bg, stroke) {
+  (list || []).forEach(a => {
+    const g = el('g', {}, group);
+    tip(g, a.tip);
+    if (a.box) {
+      const b = box(a.box);
+      el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: bg }, g);
+    }
+    (a.arrows || []).forEach(ar => {
+      el('line', { x1: ar[0], y1: fy(ar[1]), x2: ar[2], y2: fy(ar[3]), stroke: stroke,
+        'stroke-width': 0.12, 'marker-end': 'url(#arr)', 'vector-effect': 'non-scaling-stroke' }, g);
+    });
+  });
+}
+laneSet(DATA.aisles, L.aisles, C.aisle, '#78716C');
+laneSet(DATA.highways, L.highways, C.highway, '#0F766E');
+
+/* ── 货架 / pod（画法全部参数驱动）──
+   托盘货架：4 条长侧线（两侧各双线，内缩 = side_inset）+ 每跨边界双线（立柱，间距 = upright_width）+ 每跨双斜线（间距 = diag_offset，左上→右下）
+   pod：外层单元格框（按格距共用边）+ 内层 pod 方框（内缩 = pod_inset）+ 内框 X 双对角线 */
+(DATA.racks || []).forEach(r => {
+  const b = box(r.box);
+  const g = el('g', {}, L.racks);
+  tip(g, r.tip || [r.id, r.zone, (r.bays || 0) + '跨', (r.cap || 0) + '位'].filter(Boolean).join(' · '));
+  const n = r.bays || 0;
+
+  if (r.kind === 'pod') {
+    const pc = C.pod;
+    const ix = MM(AG.pod_inset.x), iy = MM(AG.pod_inset.y);
+    const xs = [b.x], ys = [b.y];
+    (r.div || []).forEach(dv => {
+      if (Math.abs(dv[0] - dv[2]) < 1e-9) xs.push(dv[0]);
+      else if (Math.abs(dv[1] - dv[3]) < 1e-9) ys.push(fy(dv[1]));
+    });
+    xs.push(b.x + b.w); ys.push(b.y + b.h);
+    const ux = [...new Set(xs.map(v => +v.toFixed(6)))].sort((a, c) => a - c);
+    const uy = [...new Set(ys.map(v => +v.toFixed(6)))].sort((a, c) => a - c);
+    const frame = { stroke: pc, 'stroke-width': 0.06, fill: 'none', 'vector-effect': 'non-scaling-stroke' };
+    const line = { stroke: pc, 'stroke-width': 0.05, 'vector-effect': 'non-scaling-stroke' };
+    for (let i = 0; i < ux.length - 1; i++)
+      for (let j = 0; j < uy.length - 1; j++) {
+        const x0 = ux[i], y0 = uy[j], x1 = ux[i + 1], y1 = uy[j + 1];
+        el('rect', Object.assign({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 }, frame), g);
+        const ix0 = x0 + ix, iy0 = y0 + iy, ix1 = x1 - ix, iy1 = y1 - iy;
+        el('rect', Object.assign({ x: ix0, y: iy0, width: ix1 - ix0, height: iy1 - iy0 }, frame), g);
+        el('line', Object.assign({ x1: ix0, y1: iy0, x2: ix1, y2: iy1 }, line), g);
+        el('line', Object.assign({ x1: ix1, y1: iy0, x2: ix0, y2: iy1 }, line), g);
+      }
+    if (r.id) {
+      const t = el('text', { x: b.x + b.w / 2, y: b.y - 0.25, 'text-anchor': 'middle',
+        'font-size': 0.85, fill: C.pod_id, 'font-weight': 700 }, L.labels);
+      t.textContent = r.id;
+    }
+    return;
+  }
+
+  /* 托盘货架 */
+  const col = (r.zone && zoneColor[r.zone]) || C.rack;
+  const UP = MM(PR.upright_width), IN = MM(PR.side_inset), DO = MM(PR.diag_offset);
+  const side = { stroke: col, 'stroke-width': 0.08, 'vector-effect': 'non-scaling-stroke' };
+  const thin = { stroke: col, 'stroke-width': 0.05, 'vector-effect': 'non-scaling-stroke' };
+  const vert = b.h >= b.w;                          /* 长轴方向 */
+  const pitch = (vert ? b.h : b.w) / (n || 1);
+
+  if (!vert) {
+    [0, IN, b.h - IN, b.h].forEach(yy => {
+      el('line', Object.assign({ x1: b.x, y1: b.y + yy, x2: b.x + b.w, y2: b.y + yy }, side), g);
+    });
+    el('line', Object.assign({ x1: b.x, y1: b.y, x2: b.x, y2: b.y + b.h }, thin), g);       /* 端部单线 */
+    el('line', Object.assign({ x1: b.x + b.w, y1: b.y, x2: b.x + b.w, y2: b.y + b.h }, thin), g);
+    for (let k = 1; k < n; k++) {                   /* 中间立柱双线（中心对齐跨边界） */
+      const xc = b.x + k * pitch;
+      el('line', Object.assign({ x1: xc - UP / 2, y1: b.y, x2: xc - UP / 2, y2: b.y + b.h }, thin), g);
+      el('line', Object.assign({ x1: xc + UP / 2, y1: b.y, x2: xc + UP / 2, y2: b.y + b.h }, thin), g);
+    }
+    for (let k = 0; k < n; k++) {                   /* 每跨双斜线：左上→右下 */
+      const xa = b.x + k * pitch + (k === 0 ? 0 : UP / 2);
+      const xb = b.x + (k + 1) * pitch - (k === n - 1 ? 0 : UP / 2);
+      el('line', Object.assign({ x1: xa, y1: b.y + IN, x2: xb, y2: b.y + b.h - IN }, thin), g);
+      el('line', Object.assign({ x1: xa, y1: b.y + IN + DO, x2: xb, y2: b.y + b.h - IN + DO }, thin), g);
+    }
+  } else {
+    [0, IN, b.w - IN, b.w].forEach(xx => {
+      el('line', Object.assign({ x1: b.x + xx, y1: b.y, x2: b.x + xx, y2: b.y + b.h }, side), g);
+    });
+    el('line', Object.assign({ x1: b.x, y1: b.y, x2: b.x + b.w, y2: b.y }, thin), g);       /* 端部单线 */
+    el('line', Object.assign({ x1: b.x, y1: b.y + b.h, x2: b.x + b.w, y2: b.y + b.h }, thin), g);
+    for (let k = 1; k < n; k++) {                   /* 中间立柱双线（横向） */
+      const yc = b.y + k * pitch;
+      el('line', Object.assign({ x1: b.x, y1: yc - UP / 2, x2: b.x + b.w, y2: yc - UP / 2 }, thin), g);
+      el('line', Object.assign({ x1: b.x, y1: yc + UP / 2, x2: b.x + b.w, y2: yc + UP / 2 }, thin), g);
+    }
+    for (let k = 0; k < n; k++) {                   /* 每跨双斜线：左上→右下 */
+      const ya = b.y + k * pitch + (k === 0 ? 0 : UP / 2);
+      const yb = b.y + (k + 1) * pitch - (k === n - 1 ? 0 : UP / 2);
+      el('line', Object.assign({ x1: b.x + IN, y1: ya, x2: b.x + b.w - IN, y2: yb }, thin), g);
+      el('line', Object.assign({ x1: b.x + IN + DO, y1: ya, x2: b.x + b.w - IN + DO, y2: yb }, thin), g);
+    }
+  }
+  if (r.id) {                                       /* 排号归"标注"图层，可随开关隐藏 */
+    const t = el('text', { x: b.x + b.w / 2, y: b.y + b.h / 2 + 0.35, 'text-anchor': 'middle',
+      'font-size': b.h < 1.4 ? 0.7 : 0.95, fill: C.rack_id, 'font-weight': 700 }, L.labels);
+    t.textContent = r.id;
+  }
+});
+
+/* ── 工作站 ── */
+(DATA.stations || []).forEach(s => {
+  const b = box(s.box);
+  const g = el('g', {}, L.stations);
+  tip(g, s.tip || [s.id, s.label].filter(Boolean).join(' · '));
+  el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: C.station_fill, stroke: C.station_stroke,
+    'stroke-width': 0.08, rx: 0.06, 'vector-effect': 'non-scaling-stroke' }, g);
+  if (s.id) {
+    const t = el('text', { x: b.x + b.w / 2, y: b.y + b.h / 2 + 0.4, 'text-anchor': 'middle',
+      'font-size': 1.0, 'font-weight': 700, fill: C.station_text }, g);
+    t.textContent = s.id;
+  }
+});
+
+/* ── 文字标注 ── */
+(DATA.labels || []).forEach(lb => {
+  const t = el('text', { x: lb.x, y: fy(lb.y), 'font-size': lb.size || 1.4,
+    fill: lb.fill || C.label, 'font-weight': lb.weight || 400,
+    'text-anchor': lb.anchor || 'middle' }, L.labels);
+  if (lb.rotate) t.setAttribute('transform', 'rotate(' + lb.rotate + ' ' + lb.x + ' ' + fy(lb.y) + ')');
+  t.textContent = lb.text;
+});
+
+/* ── 尺寸标注线（红）+ 端部刻度 + 文字（自动横/竖排）── */
+(DATA.dims || []).forEach(dm => {
+  const ax = dm.a[0], ay = fy(dm.a[1]), bx = dm.b[0], by = fy(dm.b[1]);
+  const g = el('g', {}, L.dims);
+  el('line', { x1: ax, y1: ay, x2: bx, y2: by, stroke: '#B91C1C',
+    'stroke-width': 0.1, 'vector-effect': 'non-scaling-stroke' }, g);
+  const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len * 0.45, ny = dx / len * 0.45;
+  [[ax, ay], [bx, by]].forEach(p => {
+    el('line', { x1: p[0] - nx, y1: p[1] - ny, x2: p[0] + nx, y2: p[1] + ny, stroke: '#B91C1C',
+      'stroke-width': 0.1, 'vector-effect': 'non-scaling-stroke' }, g);
+  });
+  const mx = (ax + bx) / 2, my = (ay + by) / 2, vert = Math.abs(dy) > Math.abs(dx);
+  const t = el('text', { x: vert ? mx + 0.8 : mx, y: vert ? my : my - 0.8, 'font-size': 1.6,
+    fill: '#B91C1C', 'text-anchor': 'middle' }, g);
+  if (vert) t.setAttribute('transform', 'rotate(-90 ' + (mx + 0.8) + ' ' + my + ')');
+  t.textContent = dm.text;
+});
+
+/* ── 分区图例（由 zones 数据自动生成）── */
+const zl = document.getElementById('zone-legend');
+(DATA.zones || []).forEach(z => {
+  const s = document.createElement('span');
+  s.style.cssText = 'display:inline-flex;align-items:center;gap:5px';
+  s.innerHTML = '<span class="sw" style="background:' + z.color + '"></span>' + z.name;
+  zl.appendChild(s);
+});
+
+/* ── 图层开关 ── */
+document.querySelectorAll('#legend input[type=checkbox]').forEach(cb => {
+  cb.addEventListener('change', () => {
+    const g = L[cb.dataset.t];
+    if (g) g.classList.toggle('off', !cb.checked);
+  });
+});
+
+/* ── 缩放 / 平移 ── */
+let k = 1, tx = 0, ty = 0;
+const zoomVal = document.getElementById('zoom-val');
+const apply = () => {
+  root.setAttribute('transform', 'translate(' + tx + ' ' + ty + ') scale(' + k + ')');
+  zoomVal.textContent = Math.round(k * 100) + '%';
+};
+function svgPoint(cx, cy) {
+  const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy;
+  const m = svg.getScreenCTM();
+  return m ? pt.matrixTransform(m.inverse()) : { x: 0, y: 0 };
+}
+function zoomAt(px, py, f) {
+  const nk = Math.min(80, Math.max(0.4, k * f));
+  tx = px - (px - tx) * (nk / k);
+  ty = py - (py - ty) * (nk / k);
+  k = nk; apply();
+}
+const stage = document.getElementById('stage');
+stage.addEventListener('wheel', e => {
+  e.preventDefault();
+  const p = svgPoint(e.clientX, e.clientY);
+  zoomAt(p.x, p.y, e.deltaY < 0 ? 1.18 : 1 / 1.18);
+}, { passive: false });
+function centerPt() {
+  const r = stage.getBoundingClientRect();
+  return svgPoint(r.left + r.width / 2, r.top + r.height / 2);
+}
+document.getElementById('zoom-in').addEventListener('click', () => { const p = centerPt(); zoomAt(p.x, p.y, 1.3); });
+document.getElementById('zoom-out').addEventListener('click', () => { const p = centerPt(); zoomAt(p.x, p.y, 1 / 1.3); });
+document.getElementById('zoom-reset').addEventListener('click', () => { k = 1; tx = 0; ty = 0; apply(); });
+let drag = null;
+svg.addEventListener('pointerdown', e => {
+  drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty };
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const m = svg.getScreenCTM();
+  const s = m ? (Math.abs(m.a) || 1) : 1;            /* px → viewBox 单位 */
+  tx = drag.tx + (e.clientX - drag.x) / s;
+  ty = drag.ty + (e.clientY - drag.y) / s;
+  apply();
+});
+svg.addEventListener('pointerup', () => { drag = null; });
+svg.addEventListener('pointercancel', () => { drag = null; });
+apply();
 </script>
 </body>
 </html>
