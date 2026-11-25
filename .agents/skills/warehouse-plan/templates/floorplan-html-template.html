@@ -65,6 +65,8 @@
         <label><input type="checkbox" data-t="aisles" checked><span class="sw" data-sw="aisle"></span>通道</label>
         <label><input type="checkbox" data-t="highways" checked><span class="sw" data-sw="highway"></span>高速路</label>
         <label><input type="checkbox" data-t="stations" checked><span class="sw" data-sw="station_fill"></span>工作站</label>
+        <label><input type="checkbox" data-t="chargers" checked><span class="sw" data-sw="charger_fill"></span>充电站</label>
+        <label><input type="checkbox" data-t="annex" checked><span class="sw" data-sw="annex"></span>附属</label>
         <label><input type="checkbox" data-t="grid"><span class="sw" data-sw="grid"></span>网格点</label>
         <label><input type="checkbox" data-t="labels" checked><span class="sw" data-sw="label"></span>标注</label>
         <span id="zone-legend" class="legend" style="gap:12px"></span>
@@ -99,6 +101,8 @@
    __PARAMS__ ：合并后的参数（warehouse-params.json ← 项目覆盖），所有尺寸/颜色一律从这里取，模板内不写死数值 */
 const DATA = __DATA__;
 const P = __PARAMS__;
+const ASSET = __STATION_ASSET__;   /* 北侧工位标准图块（段：aci,x1,y1,x2,y2，mm，模块西南角原点、y 向上） */
+const EXCEPTION_PERSON = __EXCEPTION_PERSON__;   /* 异常处理工位白色人形（同上格式，ACI 7） */
 const C = P.colors_html;
 const PR = P.pallet_rack, AG = P.agv;
 const svg = document.getElementById('plan');
@@ -113,7 +117,7 @@ const zoneColor = {};
 
 /* 图例色块由参数着色 */
 (function paintLegend() {
-  const map = { wall: C.wall, aisle: C.aisle, highway: C.highway, station_fill: C.station_fill, grid: C.grid, label: '#FFFFFF' };
+  const map = { wall: C.wall, aisle: C.aisle, highway: C.highway, station_fill: C.station_fill, grid: C.grid, label: '#FFFFFF', charger_fill: C.charger_fill, annex: C.annex };
   document.querySelectorAll('.sw[data-sw]').forEach(s => {
     const k = s.dataset.sw;
     if (k === 'rack_outline') { s.style.background = '#FFFDF9'; s.style.borderColor = C.rack; s.style.borderWidth = '1.5px'; }
@@ -138,7 +142,7 @@ el('path', { d: 'M0,0 L6,3 L0,6 z', fill: '#78716C' }, mk);
 /* ── 图层分组（绘制顺序即数组顺序：底 → 顶）── */
 const root = el('g', { id: 'root' });
 const L = {};
-['walls', 'grid', 'aisles', 'highways', 'racks', 'stations', 'labels', 'dims'].forEach(
+['walls', 'aisles', 'highways', 'grid', 'racks', 'stations', 'chargers', 'annex', 'labels', 'dims'].forEach(
   id => { L[id] = el('g', { id: 'g-' + id }, root); });
 
 /* ── 墙体 / 建筑边界 ── */
@@ -192,7 +196,7 @@ laneSet(DATA.highways, L.highways, C.highway, '#0F766E');
   const n = r.bays || 0;
 
   if (r.kind === 'pod') {
-    const pc = C.pod;
+    const pc = C.pod, pf = C.pod_frame || C.pod;   /* 参考图画法：外框灰(251) + 内框/X 蓝(5) */
     const ix = MM(AG.pod_inset.x), iy = MM(AG.pod_inset.y);
     const xs = [b.x], ys = [b.y];
     (r.div || []).forEach(dv => {
@@ -202,14 +206,15 @@ laneSet(DATA.highways, L.highways, C.highway, '#0F766E');
     xs.push(b.x + b.w); ys.push(b.y + b.h);
     const ux = [...new Set(xs.map(v => +v.toFixed(6)))].sort((a, c) => a - c);
     const uy = [...new Set(ys.map(v => +v.toFixed(6)))].sort((a, c) => a - c);
-    const frame = { stroke: pc, 'stroke-width': 0.06, fill: 'none', 'vector-effect': 'non-scaling-stroke' };
+    const frame = { stroke: pf, 'stroke-width': 0.06, fill: 'none', 'vector-effect': 'non-scaling-stroke' };
+    const inner = { stroke: pc, 'stroke-width': 0.06, fill: 'none', 'vector-effect': 'non-scaling-stroke' };
     const line = { stroke: pc, 'stroke-width': 0.05, 'vector-effect': 'non-scaling-stroke' };
     for (let i = 0; i < ux.length - 1; i++)
       for (let j = 0; j < uy.length - 1; j++) {
         const x0 = ux[i], y0 = uy[j], x1 = ux[i + 1], y1 = uy[j + 1];
         el('rect', Object.assign({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 }, frame), g);
         const ix0 = x0 + ix, iy0 = y0 + iy, ix1 = x1 - ix, iy1 = y1 - iy;
-        el('rect', Object.assign({ x: ix0, y: iy0, width: ix1 - ix0, height: iy1 - iy0 }, frame), g);
+        el('rect', Object.assign({ x: ix0, y: iy0, width: ix1 - ix0, height: iy1 - iy0 }, inner), g);
         el('line', Object.assign({ x1: ix0, y1: iy0, x2: ix1, y2: iy1 }, line), g);
         el('line', Object.assign({ x1: ix1, y1: iy0, x2: ix0, y2: iy1 }, line), g);
       }
@@ -271,17 +276,140 @@ laneSet(DATA.highways, L.highways, C.highway, '#0F766E');
   }
 });
 
-/* ── 工作站 ── */
+/* ── 工作站 ──
+   北侧工位（kind='north'）：详细模块 = AGV排队(4×3格+橙/蓝/红框) + 双绿拣选货架+人 + 复核打包桌
+   南侧入库站（kind='inbound'）：灰外框 + 青内框 + X 双对角线（1 格宽，网格点上每 2 格布置；格心米字点由全局网格提供） */
+let _MODDEF = null;
+function buildModuleDef() {
+  const g = el('g', { id: 'north-module-def' }, defs);
+  const AC = (AG.station.north.aci_colors) || {};
+  const segs = (ASSET && ASSET.segments) || [];
+  for (let i = 0; i < segs.length; i++) {
+    const a = segs[i];
+    el('line', { x1: a[1] / 1000, y1: a[2] / 1000, x2: a[3] / 1000, y2: a[4] / 1000,
+      stroke: AC[String(a[0])] || '#64748b', 'stroke-width': 0.045,
+      'vector-effect': 'non-scaling-stroke' }, g);
+  }
+  /* 排队模块 12 个格点（参数化，与全局网格同规格） */
+  const nth = AG.station.north, CXm = MM(AG.cell_pitch.x), CYm = MM(AG.cell_pitch.y);
+  const mi = MM(AG.grid_marker.inner) / 2, mo = MM(AG.grid_marker.outer) / 2;
+  const gs = { stroke: C.grid, 'stroke-width': 0.02, fill: 'none', 'vector-effect': 'non-scaling-stroke' };
+  for (let r = 0; r < nth.module_rows; r++)
+    for (let c = 0; c < nth.module_cols; c++) {
+      const cx = (c + 0.5) * CXm, cy = (r + 0.5) * CYm;
+      el('rect', Object.assign({ x: cx - mi, y: cy - mi, width: mi * 2, height: mi * 2 }, gs), g);
+      el('rect', Object.assign({ x: cx - mo, y: cy - mo, width: mo * 2, height: mo * 2 }, gs), g);
+      el('line', Object.assign({ x1: cx - mi, y1: cy - mi, x2: cx + mi, y2: cy + mi }, gs), g);
+      el('line', Object.assign({ x1: cx + mi, y1: cy - mi, x2: cx - mi, y2: cy + mi }, gs), g);
+      el('line', Object.assign({ x1: cx - mi, y1: cy, x2: cx + mi, y2: cy }, gs), g);
+      el('line', Object.assign({ x1: cx, y1: cy - mi, x2: cx, y2: cy + mi }, gs), g);
+    }
+  return g;
+}
+function drawNorthStation(g, b, s) {
+  if (!_MODDEF) _MODDEF = buildModuleDef();
+  const u = el('use', { href: '#north-module-def' }, g);
+  u.setAttribute('transform', 'translate(' + b.x + ' ' + (b.y + b.h) + ') scale(1 -1)');
+  if (s.id) {
+    const t = el('text', { x: b.x + b.w / 2, y: b.y + b.h + 0.18, 'text-anchor': 'middle',
+      'font-size': 0.55, fill: C.station_text, 'font-weight': 700 }, L.labels);
+    t.textContent = s.id;
+  }
+}
+function drawInboundStation(g, b, s) {
+  const st = { fill: 'none', 'stroke-width': 0.05, 'vector-effect': 'non-scaling-stroke' };
+  el('rect', Object.assign({ x: b.x, y: b.y, width: b.w, height: b.h, stroke: C.inbound_outer }, st), g);
+  const ins = MM((AG.station.inbound && AG.station.inbound.inset) || 65);
+  const ix = b.x + ins, iy = b.y + ins, iw = b.w - 2 * ins, ih = b.h - 2 * ins;
+  el('rect', Object.assign({ x: ix, y: iy, width: iw, height: ih, stroke: C.inbound_inner }, st), g);
+  el('line', Object.assign({ x1: ix, y1: iy, x2: ix + iw, y2: iy + ih, stroke: C.inbound_inner }, st), g);
+  el('line', Object.assign({ x1: ix + iw, y1: iy, x2: ix, y2: iy + ih, stroke: C.inbound_inner }, st), g);
+}
 (DATA.stations || []).forEach(s => {
   const b = box(s.box);
   const g = el('g', {}, L.stations);
   tip(g, s.tip || [s.id, s.label].filter(Boolean).join(' · '));
+  if (s.kind === 'north') { drawNorthStation(g, b, s); return; }
+  if (s.kind === 'inbound') { drawInboundStation(g, b, s); return; }
   el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: C.station_fill, stroke: C.station_stroke,
     'stroke-width': 0.08, rx: 0.06, 'vector-effect': 'non-scaling-stroke' }, g);
   if (s.id) {
     const t = el('text', { x: b.x + b.w / 2, y: b.y + b.h / 2 + 0.4, 'text-anchor': 'middle',
       'font-size': 1.0, 'font-weight': 700, fill: C.station_text }, g);
     t.textContent = s.id;
+  }
+});
+
+/* ── 异常处理工位单元（3行×2列格框：西北角格蓝、其余橙黄 + 每格格点 + 上方白色人形）── */
+const ACI_HTML = { 40: C.queue_frame || '#F59E0B', 5: C.queue_blue || '#2563EB', 2: C.charge_slot || '#EAB308' };
+(DATA.exceptions || []).forEach(ex => {
+  const b = box(ex.box);
+  const g = el('g', {}, L.stations);
+  tip(g, ex.tip || '异常处理工位格');
+  el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: 'none',
+    stroke: ACI_HTML[ex.aci] || '#F59E0B', 'stroke-width': 0.06, 'vector-effect': 'non-scaling-stroke' }, g);
+  const mi = MM(AG.grid_marker.inner) / 2, mo = MM(AG.grid_marker.outer) / 2;
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  const gs = { stroke: C.grid, 'stroke-width': 0.02, fill: 'none', 'vector-effect': 'non-scaling-stroke' };
+  el('rect', Object.assign({ x: cx - mi, y: cy - mi, width: mi * 2, height: mi * 2 }, gs), g);
+  el('rect', Object.assign({ x: cx - mo, y: cy - mo, width: mo * 2, height: mo * 2 }, gs), g);
+  el('line', Object.assign({ x1: cx - mi, y1: cy - mi, x2: cx + mi, y2: cy + mi }, gs), g);
+  el('line', Object.assign({ x1: cx + mi, y1: cy - mi, x2: cx - mi, y2: cy + mi }, gs), g);
+  el('line', Object.assign({ x1: cx - mi, y1: cy, x2: cx + mi, y2: cy }, gs), g);
+  el('line', Object.assign({ x1: cx, y1: cy - mi, x2: cx, y2: cy + mi }, gs), g);
+});
+let _EPDEF = null;
+function buildExceptionPersonDef() {
+  const g = el('g', { id: 'exception-person-def' }, defs);
+  const segs = (EXCEPTION_PERSON && EXCEPTION_PERSON.segments) || [];
+  const col = (AG.station.exception && AG.station.exception.person_color) || '#FFFFFF';
+  for (let i = 0; i < segs.length; i++) {
+    const a = segs[i];
+    el('line', { x1: a[1] / 1000, y1: a[2] / 1000, x2: a[3] / 1000, y2: a[4] / 1000,
+      stroke: col, 'stroke-width': 0.04, 'vector-effect': 'non-scaling-stroke' }, g);
+  }
+  return g;
+}
+(DATA.exception_persons || []).forEach(ep => {
+  const b = box(ep.box);
+  const g = el('g', {}, L.stations);
+  tip(g, ep.tip || '异常处理工位操作人员（白色人形）');
+  if (EXCEPTION_PERSON && EXCEPTION_PERSON.segments && EXCEPTION_PERSON.segments.length) {
+    if (!_EPDEF) _EPDEF = buildExceptionPersonDef();
+    const u = el('use', { href: '#exception-person-def' }, g);
+    u.setAttribute('transform', 'translate(' + b.x + ' ' + (b.y + b.h) + ') scale(1 -1)');
+  }
+});
+
+/* ── 充电位（参数化符号：方框 + 四角 U 形角标，中心严格落在格点上）── */
+(DATA.chargers || []).forEach(ch => {
+  const b = box(ch.box);
+  const g = el('g', {}, L.chargers);
+  tip(g, ch.tip || 'GEEK+ 充电位');
+  const st = { stroke: C.charge_slot || '#EAB308', 'stroke-width': 0.05, fill: 'none',
+    'vector-effect': 'non-scaling-stroke' };
+  el('rect', { x: b.x, y: b.y, width: b.w, height: b.h }, Object.assign({}, st), g);
+  const cm = (AG.charge && AG.charge.slot && AG.charge.slot.corner) || [50, 20];
+  const cw = MM(cm[0]), chh = MM(cm[1]);
+  const x0 = b.x, x1 = b.x + b.w, yb = b.y + b.h, yt = b.y;   /* 屏幕坐标：yt 为上（DXF 北） */
+  [[x0, yt, 1, -1], [x1, yt, -1, -1], [x0, yb, 1, 1], [x1, yb, -1, 1]].forEach(c => {
+    el('line', Object.assign({ x1: c[0], y1: c[1], x2: c[0], y2: c[1] + c[3] * chh }, st), g);
+    el('line', Object.assign({ x1: c[0], y1: c[1] + c[3] * chh, x2: c[0] + c[2] * cw, y2: c[1] + c[3] * chh }, st), g);
+    el('line', Object.assign({ x1: c[0] + c[2] * cw, y1: c[1] + c[3] * chh, x2: c[0] + c[2] * cw, y2: c[1] }, st), g);
+  });
+});
+
+/* ── 附属元素（高位货架条 / worker 条等，虚线框）── */
+(DATA.annex || []).forEach(ax => {
+  const b = box(ax.box);
+  const g = el('g', {}, L.annex);
+  tip(g, ax.tip || ax.label || '附属');
+  el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: 'none', stroke: C.annex,
+    'stroke-width': 0.06, 'stroke-dasharray': '0.35 0.25', 'vector-effect': 'non-scaling-stroke' }, g);
+  if (ax.label) {
+    const t = el('text', { x: b.x + b.w / 2, y: b.y - 0.15, 'text-anchor': 'middle',
+      'font-size': 0.7, fill: C.annex }, L.labels);
+    t.textContent = ax.label;
   }
 });
 

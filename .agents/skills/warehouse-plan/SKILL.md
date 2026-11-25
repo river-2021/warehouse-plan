@@ -22,7 +22,7 @@ description: 仓库库区规划：整箱（托盘货架）库区与拆零拣选�
 
 - 步骤0：确认规划范围与数据口径
 - 步骤1：基本数据分析（订单特征、时间特征）
-- 步骤2：整箱库位规划（托盘货架）
+- 步骤2：整箱库位规划（托盘货架）——布局方案自动推导多候选 → 用户确认 → 出图
 - 步骤3：拆零拣选库位规划（AGV 货到人）
 
 按上表**只加载当前步骤需要的文件**，不要一次性全部读取。
@@ -43,6 +43,8 @@ description: 仓库库区规划：整箱（托盘货架）库区与拆零拣选�
 | references/gtp-agv-rules.md | 货到人 AGV 货架布局规则（步骤3用） |
 | templates/warehouse-params.json | **唯一参数源**：全部尺寸/分类规则/图层色/配色（项目覆盖写项目 params.json） |
 | templates/params_loader.py | 参数加载器：技能默认 ← 深度合并项目覆盖 + 派生值计算 |
+| templates/station-module-north.json | 北侧拣选工位标准图块资产（按甲方图纸实测提取） |
+| templates/exception-person.json | 异常处理工位白色人形标准图块（按甲方图纸实测提取） |
 | templates/report-html-template.html | 数据分析/规划汇总报告模板（暖色报告风 + ECharts） |
 | templates/floorplan-html-template.html | 布局平面图模板（布局 JSON + 浏览器端动态绘制） |
 | templates/output-specs.md | HTML 报告规范 + Excel 各 sheet 结构 + DXF 导出规范 |

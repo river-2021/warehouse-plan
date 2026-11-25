@@ -13,7 +13,7 @@
 | 出库明细 | 日期、订单号、SKU编码、出库数量、拣选库位、（时戳） | 步骤1、2、3 |
 | 箱规表 | SKU编码、箱规（件/箱）、每托盘箱数（或堆码层数） | 步骤0、2、3 |
 | 周转数据（可选） | SKU编码、出库频次 / 日均出库量 | 步骤2方法c、步骤3 |
-| 仓库建筑信息 | 可用区域长×宽、柱网间距、出入口位置 | 步骤2、3 |
+| 仓库建筑信息（**可选**） | 可用区域长×宽、柱网间距、出入口位置 | 步骤2、3：未提供时由布局方案自动推导尺寸；提供时按场地反算候选 |
 
 ## 步骤0：准备
 
@@ -48,14 +48,19 @@
    - c. 周转计算法：所需库存量 = 日均出库量 × 周转天数；结合每托盘对应 SKU 数量折算托盘数（需周转数据 + 托盘存放规格）
    最终所需整箱货位数 = 计算所需货位数  × （1+ 一定的预留比例%）（预留比例默认10%，用户可以确认）
 2. 货架组数 = ⌈所需货位总数 / (每组每层托盘位 × 层数)⌉（一般每组每层 2 个托盘位）
-3. 按 `references/pallet-rack-rules.md` 规格公式计算每组货架的长度 L、深度 D、高度 H（默认值见文末默认参数表，可被用户覆盖），交用户确认
-4. 按 `references/pallet-rack-rules.md` 布局规则（背靠背布置、通道宽度）测算整箱区总占地面积与长宽，逻辑与数值均需用户确认
-5. 生成货架布局平面图（HTML）：按 `templates/output-specs.md` 的布局 JSON 契约计算几何，注入 `templates/floorplan-html-template.html` 动态绘制；用户确认后生成 Excel 与 DXF
+3. 按 `references/pallet-rack-rules.md` 规格公式计算每组货架的长度 L、深度 D、高度 H（默认值见默认参数表，可被用户覆盖），交用户确认
+4. **布局方案自动推导与确认**（机制见 `pallet-rack-rules.md`「布局方案推导」；实现见 `templates/params_loader.py`）：
+   - 调用 `pallet_schemes()` 自动生成候选（前 `top_n` 个，含单排/排对/行数/跨数配置、容量、余量、占地长宽、形状比），按 余量→近方形→行数少 给推荐
+   - **不主动向用户索要建筑尺寸**；用户主动提供 W×D 时改走 `fit_pallet_schemes()` 场地反算（容量不足时告警并给调整建议）
+   - 输出多方案对比表交用户拍板（推荐值 + 理由 + 备选项）；**方案未确认不出平面图**
+   - 确认结果写入项目 `layout.scheme`（`{"edge_singles": E, "pairs": P, "rows": [{"bays": b_j}...]}`）
+5. 按已确认方案生成货架布局平面图（HTML）：按 `templates/output-specs.md` 的布局 JSON 契约计算几何（网格模型：元素序列 + 分行 + 纵横同宽通道），注入 `templates/floorplan-html-template.html` 动态绘制；用户确认后生成 Excel 与 DXF
 
 **输出**（HTML + Excel）：
 
 - 整箱货位需求（汇总 + SKU 明细列表）
-- 货架组信息（尺寸数据 + 多层剖面图示）
+- **布局方案对比（自动推导候选 + 推荐 + 用户确认结论）**
+- 货架组信息（尺寸数据 + 逐行排段跨数配置 + 多层剖面图示）
 - 整箱货架布局平面图
 
 ## 步骤3：拆零拣选库位规划
@@ -85,10 +90,19 @@
    - B/C/D 类：向上取整⌈该类 SKU 个数 / 该类每货架货位数⌉
    - A 类：∑ 各SKU 向上取整⌈所需箱数 / 需求箱量下限(=10)⌉
 6. 汇总输出并交用户确认：SKU 周转箱数列表（含统计区间）、货架分类规则表、货架需求汇总表
-7. 按 `references/gtp-agv-rules.md` 确定 pod 底面尺寸、单元格尺寸、布局形式（U型环绕 / 双面对称矩阵 / 一字线性）、工作站数量、高速通道数量，测算库区总占地面积与长宽，逻辑与数值均需用户确认
-8. 生成货架布局平面图（含网格点、货架、通道、工作站，HTML）：按 `templates/output-specs.md` 的布局 JSON 契约计算几何，注入 `templates/floorplan-html-template.html` 动态绘制；用户确认后生成 Excel 与 DXF
+7. **布局方案自动推导与确认**（机制见 `gtp-agv-rules.md`；实现见 `templates/params_loader.py` 的 `agv_schemes()`）：
+   - 布局形式：**不对称四段式**（南缘入库站排[1 行，奇数格列每 2 格] → 南间隙 → pod 存储场[集群 2~4列×6排 × 若干排组；两侧可选单排列：底/顶充电行+中间 pod，与排组间留 1 格通道] → 高速路带 → 北侧拣选工位模块），参数见 `agv.*`
+   - 按 pod 需求推导「集群列数 × 排组数」候选（近方形优先），输出对比表（容量/余量/占地长宽/形状比/工位容量/告警）交用户确认
+   - 拣选工位 = 北侧模块；需求 = ⌈高峰件量 ÷ 单站吞吐⌉，北侧容量不足时**报告输出产能缺口告警**（增设北侧模块行或复核计效口径），不再用南侧多行工位凑数；南缘为入库站（不计入拣选吞吐）
+   - **边缘单排列**（可选，须用户确认）：是否启用影响 pod 容量（边缘列 pod 计入）与库区宽度（+两侧通道列）；充电站与单排列同列统筹（底/顶各 `rows_bottom/rows_top` 行，左右数量相等）
+   - 确认结果写入项目 `layout.agv_scheme`（`{"clusters_x": n, "bands": m, "south_rows": 1}`）
+   - **方案未确认不出平面图**
+8. 生成货架布局平面图（HTML，含 pod 双层框+X、**网格点锚定 pod 格网并覆盖存储场/通道/入库站排/南间隙/高速路带/两侧充电列（不入墙边净空）**、北侧工位标准模块资产[排队4×3+拣选货架+复核打包带，按甲方图复刻]、**南缘入库站符号[灰框+青X，每 2 格]**、**左右各 1 列边缘区[单排列(底/顶充电位+中间 pod)+1格通道]**（四边墙边各留 `agv.wall_clearance` 净空；充电位方框中心落格点）、附属条；生成后校验网格与 pod/入库站对齐）：按 `templates/output-specs.md` 的布局 JSON 契约计算几何，注入 `templates/floorplan-html-template.html` 动态绘制；用户确认后生成 Excel 与 DXF
 
-**输出**（HTML + Excel）：第 6 项全部内容 + 货架布局平面图
+**输出**（HTML + Excel）：
+- 第 6 项全部内容
+- **布局方案对比（自动推导候选 + 推荐 + 用户确认结论）**
+- 货架布局平面图
 
 ## 默认参数表（唯一来源）
 
@@ -100,15 +114,26 @@
 | 托盘间 / 层间安全距 / 顶净空 / 梁高 | pallet_rack.gaps |
 | 立柱孔距 | pallet_rack.hole_pitch |
 | 立柱宽 / 净跨 / 排深外缘与内缘 | pallet_rack.upright_width / bay_clear / depth_outer / depth_inner |
-| 背靠背间隙 / 叉车通道宽 | pallet_rack.back_to_back_gap / aisle_width |
+| 背靠背间隙 / 叉车通道宽（纵横同宽） | pallet_rack.back_to_back_gap / aisle_width |
+| 排段跨数区间（门槛/常规） | pallet_rack.bays_per_run_range |
+| 方案推导（候选数/最大行数/允许端部单排） | layout.scheme_search |
+| 场地反算墙边预留 | layout.wall_clearance |
 | 整箱货位测算方法 | layout.method（a 现有库存 / b 出库记录 / c 周转计算法） |
 | 拆零周转统计 | 业务参数：默认 7 天、选高峰期区间（非几何参数，不写入 params） |
 | A 类箱量下限及 B/C/D 分类 | agv.class_rules |
 | AGV 格距 / pod 尺寸 / pod 外框 | agv.cell_pitch / agv.pod / agv.pod_frame |
 | 网格点标记（米字格+外框） | agv.grid_marker |
-| 纵向集群规模 | agv.cluster |
-| 工位尺寸 / 数量口径 / 单工位吞吐 | agv.station |
-| 高速路条数 | agv.lanes |
+| 集群形状（宽×深）与区间 | agv.cluster（cols/rows + cols_range/rows_range） |
+| 入库站（南缘符号：尺寸/间距/内缩/ACI 色） | agv.station.inbound（w/d/pitch/inset/aci_outer/aci_inner） |
+| 北工位模块（列数/行数/图块资产/配色） | agv.station.north（module_cols/module_rows/asset/aci_colors） |
+| 单站吞吐 | agv.station.pcs_per_hour |
+| 异常处理工位单元（启用/行列/框色/人形图块） | agv.station.exception（enabled、rows/cols、frame_aci、first_aci、person_asset、person_offset_mm；1 组居中插于工位序列正中） |
+| 南间隙行数 / 高速通道带行数 | agv.south_gap_rows / highway_rows |
+| 墙边净空（四边统一） | agv.wall_clearance |
+| 充电位（侧别/底顶行数/符号尺寸与角标） | agv.charge（side: both/west/east、rows_bottom/rows_top、slot{w,d,corner}；符号居中于格点，参数化绘制） |
+| 存储场边缘单排列（启用/与排组间通道格数） | agv.edge_single（enabled、aisle_cells；是否启用由布局方案确定并经用户确认） |
+| 高位货架条 / worker 条 | agv.strip_highbay / strip_worker |
+| AGV 方案推导（候选数/最大排组） | agv.scheme_search |
 | 图层名与 ACI 颜色号 | layers_aci |
 | 平面图配色 | colors_html |
 
