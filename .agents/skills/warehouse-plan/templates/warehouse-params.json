@@ -120,15 +120,6 @@
       "enabled": false,
       "aisle_cells": 1
     },
-    "strip_highbay": {
-      "enabled": false,
-      "w": 5400,
-      "d": 540
-    },
-    "strip_worker": {
-      "enabled": false,
-      "d": 630
-    },
     "scheme_search": {
       "top_n": 3,
       "max_bands": 6
@@ -209,7 +200,6 @@
     "charger_stroke": "#B45309",
     "inbound_outer": "#A8A29E",
     "inbound_inner": "#0E7490",
-    "annex": "#A8A29E",
     "wall": "#1C1917",
     "label": "#1C1917",
     "queue_frame": "#F59E0B",

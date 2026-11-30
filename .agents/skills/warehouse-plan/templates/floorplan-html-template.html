@@ -66,7 +66,6 @@
         <label><input type="checkbox" data-t="highways" checked><span class="sw" data-sw="highway"></span>高速路</label>
         <label><input type="checkbox" data-t="stations" checked><span class="sw" data-sw="station_fill"></span>工作站</label>
         <label><input type="checkbox" data-t="chargers" checked><span class="sw" data-sw="charger_fill"></span>充电站</label>
-        <label><input type="checkbox" data-t="annex" checked><span class="sw" data-sw="annex"></span>附属</label>
         <label><input type="checkbox" data-t="grid"><span class="sw" data-sw="grid"></span>网格点</label>
         <label><input type="checkbox" data-t="labels" checked><span class="sw" data-sw="label"></span>标注</label>
         <span id="zone-legend" class="legend" style="gap:12px"></span>
@@ -117,7 +116,7 @@ const zoneColor = {};
 
 /* 图例色块由参数着色 */
 (function paintLegend() {
-  const map = { wall: C.wall, aisle: C.aisle, highway: C.highway, station_fill: C.station_fill, grid: C.grid, label: '#FFFFFF', charger_fill: C.charger_fill, annex: C.annex };
+  const map = { wall: C.wall, aisle: C.aisle, highway: C.highway, station_fill: C.station_fill, grid: C.grid, label: '#FFFFFF', charger_fill: C.charger_fill };
   document.querySelectorAll('.sw[data-sw]').forEach(s => {
     const k = s.dataset.sw;
     if (k === 'rack_outline') { s.style.background = '#FFFDF9'; s.style.borderColor = C.rack; s.style.borderWidth = '1.5px'; }
@@ -142,7 +141,7 @@ el('path', { d: 'M0,0 L6,3 L0,6 z', fill: '#78716C' }, mk);
 /* ── 图层分组（绘制顺序即数组顺序：底 → 顶）── */
 const root = el('g', { id: 'root' });
 const L = {};
-['walls', 'aisles', 'highways', 'grid', 'racks', 'stations', 'chargers', 'annex', 'labels', 'dims'].forEach(
+['walls', 'aisles', 'highways', 'grid', 'racks', 'stations', 'chargers', 'labels', 'dims'].forEach(
   id => { L[id] = el('g', { id: 'g-' + id }, root); });
 
 /* ── 墙体 / 建筑边界 ── */
@@ -388,7 +387,7 @@ function buildExceptionPersonDef() {
   tip(g, ch.tip || 'GEEK+ 充电位');
   const st = { stroke: C.charge_slot || '#EAB308', 'stroke-width': 0.05, fill: 'none',
     'vector-effect': 'non-scaling-stroke' };
-  el('rect', { x: b.x, y: b.y, width: b.w, height: b.h }, Object.assign({}, st), g);
+  el('rect', Object.assign({ x: b.x, y: b.y, width: b.w, height: b.h }, st), g);
   const cm = (AG.charge && AG.charge.slot && AG.charge.slot.corner) || [50, 20];
   const cw = MM(cm[0]), chh = MM(cm[1]);
   const x0 = b.x, x1 = b.x + b.w, yb = b.y + b.h, yt = b.y;   /* 屏幕坐标：yt 为上（DXF 北） */
@@ -397,20 +396,6 @@ function buildExceptionPersonDef() {
     el('line', Object.assign({ x1: c[0], y1: c[1] + c[3] * chh, x2: c[0] + c[2] * cw, y2: c[1] + c[3] * chh }, st), g);
     el('line', Object.assign({ x1: c[0] + c[2] * cw, y1: c[1] + c[3] * chh, x2: c[0] + c[2] * cw, y2: c[1] }, st), g);
   });
-});
-
-/* ── 附属元素（高位货架条 / worker 条等，虚线框）── */
-(DATA.annex || []).forEach(ax => {
-  const b = box(ax.box);
-  const g = el('g', {}, L.annex);
-  tip(g, ax.tip || ax.label || '附属');
-  el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: 'none', stroke: C.annex,
-    'stroke-width': 0.06, 'stroke-dasharray': '0.35 0.25', 'vector-effect': 'non-scaling-stroke' }, g);
-  if (ax.label) {
-    const t = el('text', { x: b.x + b.w / 2, y: b.y - 0.15, 'text-anchor': 'middle',
-      'font-size': 0.7, fill: C.annex }, L.labels);
-    t.textContent = ax.label;
-  }
 });
 
 /* ── 文字标注 ── */

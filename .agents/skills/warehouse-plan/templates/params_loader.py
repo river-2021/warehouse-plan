@@ -243,7 +243,7 @@ def agv_zone_metrics(P, clusters_x, bands, south_rows=1, pods_needed=None):
     """按四段式结构计算 AGV 库区尺寸与容量。
 
     南→北：南缘入库站排（1 行，网格点上每 2 格）→ 南间隙 → pod 存储场（clusters_x 集群列 × bands 排组）
-           → 高速通道带（仅网格点）→ 北侧拣选工位模块 → 可选附属条
+           → 高速通道带（仅网格点）→ 北侧拣选工位模块
 
     东西两侧（charge.side="both"）：[墙边净空] + [边缘充电列(=单排列列)]
            + 可选 [单排列与排组间 1 格通道]（edge_single）；边缘列底/顶为充电位行（参数化方框+角标，居中于格点）、
@@ -258,8 +258,6 @@ def agv_zone_metrics(P, clusters_x, bands, south_rows=1, pods_needed=None):
     gap_rows = agv['south_gap_rows']
     wclr = agv.get('wall_clearance', 0) / 1000               # 墙边净空（四边统一）
     north_d = agv['station']['north']['d'] / 1000
-    hi_d = agv['strip_highbay']['d'] / 1000 if agv['strip_highbay'].get('enabled') else 0
-    wk_d = agv['strip_worker']['d'] / 1000 if agv['strip_worker'].get('enabled') else 0
     ch = agv['charge']
     es = agv.get('edge_single', {})
     clr = wclr if ch.get('enabled') else 0                    # 东西侧净空取 agv.wall_clearance
@@ -279,7 +277,7 @@ def agv_zone_metrics(P, clusters_x, bands, south_rows=1, pods_needed=None):
     w = clusters_x * (C * CX) + (clusters_x - 1) * CX + charge_w
     d_south = south_rows * CY + gap_rows * CY
     d = wclr + d_south + (bands * R * CY + (bands - 1) * CY) \
-        + highway_rows * CY + north_d + hi_d + wk_d + wclr
+        + highway_rows * CY + north_d + wclr
     pods = clusters_x * bands * C * R + edge_pods
     aspect = max(w, d) / max(1e-9, min(w, d))
     return {

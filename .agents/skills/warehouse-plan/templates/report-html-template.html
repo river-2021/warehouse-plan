@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__REPORT_TITLE__ · 仓库库区规划</title>
 <!-- ECharts 固定版本 CDN（唯一外部依赖；离线打开时图表区显示提示，表格数值不受影响） -->
-<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script>__ECHARTS_LIB__</script>
 <style>
   /* ═══ 暖色报告风设计 token（与 floorplan-html-template.html 同源，禁止改动取值） ═══ */
   :root{
@@ -119,7 +119,7 @@
 </div>
 
 <script>
-/* ══════════ 数据注入区：生成脚本以统计 JSON 替换 __DATA__ ══════════ */
+/* ══════════ 数据注入区：生成脚本以统计 JSON 替换 DATA 占位符 ══════════ */
 const DATA = __DATA__;
 
 /* ══════════ ECharts 公共配置（所有图表统一套用，禁止另配配色与字体） ══════════ */
@@ -171,6 +171,8 @@ function drawRackSection(id, cfg) {
   const pw = M(cfg.palletW || 1200), ph = M(cfg.palletH || 1100);
   const gp = M(cfg.gap || 100), bh = M(cfg.beamH || 120), tc = M(cfg.topClear || 500);
   const L = M(cfg.L || ppl * (pw + gp) + gp);                 // 缺省按托盘布置推算
+  /* 水平间隙：以内径 L 均分（两侧贴柱 + 托盘之间），gap 参数仅用于垂直方向 */
+  const hg = Math.max(0, cfg.hGap != null ? M(cfg.hGap) : (L - ppl * pw) / (ppl + 1));
   const pitch = ph + gp + bh;                                 // 层高（托盘+间隙+横梁）
   const H = Math.max(M(cfg.H || 0), (lv - 1) * pitch + ph + tc);
   const FS = 0.26;                                            // 字号（m）
@@ -199,7 +201,7 @@ function drawRackSection(id, cfg) {
   /* 各层托盘（含货） */
   for (let i = 0; i < lv; i++)
     for (let j = 0; j < ppl; j++)
-      E('rect', { x: gp + j * (pw + gp), y: up(i * pitch + ph), width: pw, height: ph,
+      E('rect', { x: hg + j * (pw + hg), y: up(i * pitch + ph), width: pw, height: ph,
         fill: '#FDE68A', stroke: '#D97706', 'stroke-width': 0.04 });
   /* 立柱 + 地面线 */
   E('line', { x1: 0, y1: 0, x2: 0, y2: up(H), stroke: '#78716C', 'stroke-width': 0.12 });
@@ -214,8 +216,9 @@ function drawRackSection(id, cfg) {
   E('text', { x: L + 0.3, y: up(H + 0.2) }, topTxt);
   const hTxt = 'H=' + Math.round(H * 1000);
   E('text', { x: -0.15, y: up(H / 2), 'text-anchor': 'end' }, hTxt);
+  const tooTight = ppl * pw > L + 1e-9;
   const lTxt = 'L=' + Math.round(L * 1000) + '（内径）：' + ppl + ' 托盘 ×' + (cfg.palletW || 1200)
-    + ' + ' + (ppl + 1) + ' 间隙 ×' + (cfg.gap || 100);
+    + ' + ' + (ppl + 1) + ' 间隙 ×' + Math.round(hg * 1000) + (tooTight ? '（内径不足，贴柱绘制）' : '');
   E('text', { x: L / 2, y: 0.55, 'text-anchor': 'middle' }, lTxt);
 
   /* viewBox = 全部内容（含标注文字）包围盒 + 边距，自动包络杜绝裁切 */
@@ -230,56 +233,15 @@ function drawRackSection(id, cfg) {
   return svg;
 }
 
-/* ══════════ 图表示例（复制改造后使用；每个图表必须与同节表格数值同现） ══════════ */
+/* ══════════ 图表注入区（生成脚本以「图表调用」替换本占位；调用必须位于常量与 makeChart 定义之后） ══════════ */
+/* __CHARTS__ */
 
-/* A. 整箱/拆零占比（横向百分比堆叠；data 用 {value:占比, abs:绝对数}，tooltip 两者同显）
-makeChart('chart-share', {
-  tooltip: { trigger: 'item', formatter: p => `${p.seriesName} · ${p.name}：${fmt(p.data.abs)}（${p.value}%）` },
-  xAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } },
-  yAxis: { type: 'category', data: DATA.share.cats },
-  series: [
-    { name: '整箱', type: 'bar', stack: 't', barWidth: '46%', color: SEM.case,
-      label: { show: true, position: 'inside', formatter: '{c}%', color: '#fff' },
-      data: DATA.share.case },
-    { name: '拆零', type: 'bar', stack: 't', color: SEM.pick,
-      label: { show: true, position: 'inside', formatter: '{c}%', color: '#fff' },
-      data: DATA.share.pick },
-  ],
-});
-*/
-
-/* B. 逐日订单数/行数（柱+线 双轴 + dataZoom）
-makeChart('chart-trend', {
-  legend: { data: ['订单数', '订单行数'] },
-  xAxis: { type: 'category', data: DATA.daily.dates },
-  yAxis: [{ type: 'value' }, { type: 'value' }],
-  dataZoom: [{ type: 'slider', height: 18, bottom: 8 }],
-  series: [
-    { name: '订单数', type: 'bar', color: SEM.case, data: DATA.daily.orders },
-    { name: '订单行数', type: 'line', yAxisIndex: 1, color: SEM.pick, symbolSize: 5 },
-  ],
-});
-*/
-
-/* C. 逐小时推单帕累托（柱+折线，右轴累计占比 0~100%）
-makeChart('chart-pareto', {
-  legend: { data: ['平均推单量', '代表日推单量', '累计占比'] },
-  xAxis: { type: 'category', data: DATA.hours },
-  yAxis: [{ type: 'value' }, { type: 'value', max: 100, axisLabel: { formatter: '{value}%' } }],
-  series: [
-    { name: '平均推单量', type: 'bar', color: SEM.case, data: DATA.avgHour },
-    { name: '代表日推单量', type: 'bar', color: '#F59E0B', data: DATA.peakHour },
-    { name: '累计占比', type: 'line', yAxisIndex: 1, color: '#B91C1C', symbolSize: 5,
-      tooltip: { valueFormatter: v => v + '%' } },
-  ],
-});
-*/
-
-/* D. 货架组多层剖面示意（步骤2 报告；容器见 drawRackSection 注释，禁止手写静态 SVG 剖面图）
-   DATA.rackSection = { L: 2700, H: 6900, levels: 5, palletsPerLevel: 2,
-                        palletW: 1200, palletH: 1100, gap: 100, beamH: 120, topClear: 500 };
-   drawRackSection('rack-section', DATA.rackSection);
-*/
+/* 图表规范（生成器实现参考）：
+   A. 整箱/拆零占比：横向百分比堆叠，data 用 {value:占比, abs:绝对数}，tooltip 两者同显
+   B. 逐日订单数/行数：柱+线 双轴 + dataZoom
+   C. 逐小时推单帕累托：柱+折线，右轴累计占比 0~100%
+   D. 货架组多层剖面示意（步骤2）：drawRackSection('rack-section', DATA.rackSection)（禁止手写静态 SVG）
+   每个图表必须与同节表格数值同现；tooltip/legend 必备。 */
 </script>
 </body>
 </html>
