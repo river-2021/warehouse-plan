@@ -40,7 +40,7 @@ description: 仓库库区规划：整箱（托盘货架）库区与拆零拣选�
 5. **默认值 + 仍须确认**：每张卡给默认值（=推荐，排选项第 1 位标 ★）；所有决策（含非阻塞项）均经用户确认（批量卡①「全部按推荐」= 逐项确认）；Excel、DXF 等最终产物须用户明确确认后才生成。
 6. **提问节奏（合并提问三条件）**：同档位 + 无数据依赖 + 合并后不超行数上限——非阻塞轻参数 ≤3 项/轮批量、无依赖阻塞项 2~3 项并轮、**有依赖链（如 测算方法→预留→规格→布局，前答定后数）必须逐轮**；即时提问（问到哪步问哪步）、先推荐后细节、单轮 1 张卡；下一步预告仅在方向变化（本步末问→产物、换步骤）时给；范围确认后出**任务清单卡**（停一轮，附加要求入口），每步首张卡用**步骤开场行**（协议 §三 R6）。
 7. **提问前自检**（协议 §六 4 问）：说明与决策基数齐？选项数字+推荐全？单卡行数达标且合并无依赖？编号选项收尾？——任一为"否"先补信息或拆分轮次。
-8. **未确认不出图、缺数据即报错**：布局平面图（HTML）经用户确认后才生成 Excel 与 DXF；输入缺必需字段时列出缺失清单，按决策卡给出替代口径及其结果差异，请用户补充或确认，禁止猜测或虚构。
+8. **未确认不出图、缺数据即报错**：布局平面图（HTML）经用户确认后才生成 Excel 与 DXF（及拣货位平面图 Excel，`layout_excel.enabled`）；输入缺必需字段时列出缺失清单，按决策卡给出替代口径及其结果差异，请用户补充或确认，禁止猜测或虚构。
 9. **每步校验门（硬性）**：步骤 1/2/3 每次产物生成后调用 `templates/validators.py` 的 `run_gates()`（HTML 沙箱运行时检查/图表数/自包含、DXF recover、Excel 结构、布局几何与跨产物一致性）；`blockers` 非空不得进入下一步或交付，结果写 `stepN_validation.json`（清单见 `references/quality-gates.md`）。
 
 ## 文件索引
@@ -55,8 +55,9 @@ description: 仓库库区规划：整箱（托盘货架）库区与拆零拣选�
 | templates/vendor/echarts.min.js | ECharts 5.5.1（本地内嵌，页面自包含） |
 | references/pallet-rack-rules.md | 托盘货架规格计算公式 + 布局规则（步骤2用） |
 | references/gtp-agv-rules.md | 货到人 AGV 货架布局规则（步骤3用） |
-| templates/warehouse-params.json | **唯一参数源**：全部尺寸/分类规则/图层色/配色（项目覆盖写项目 params.json） |
+| templates/warehouse-params.json | **唯一参数源**：全部尺寸/分类规则/图层色/配色/拣货位平面图 Excel（项目覆盖写项目 params.json） |
 | templates/params_loader.py | 参数加载器：技能默认 ← 深度合并项目覆盖 + 派生值计算 |
+| templates/layout_excel.py | 拣货位平面图 Excel 生成器：布局 JSON → 「拣货位平面图」+「货架设置」两 sheet（R001-01 式储位编号，参数 `layout_excel.*`） |
 | templates/station-module-north.json | 北侧拣选工位标准图块资产（按甲方图纸实测提取） |
 | templates/exception-person.json | 异常处理工位白色人形标准图块（按甲方图纸实测提取） |
 | templates/report-html-template.html | 数据分析/规划汇总报告模板（暖色报告风 + ECharts） |

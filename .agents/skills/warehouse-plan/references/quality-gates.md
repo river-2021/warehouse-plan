@@ -17,7 +17,7 @@
 |---|---|
 | 1 数据分析 | 输入字段齐全、日期解析、整箱/拆零划分复算（与源表口径一致率）、合计=分项和、占比≈100%、无 NaN/负值、SKU/订单明细与汇总一致、Excel sheet 齐全非空 |
 | 2 整箱规划 | 货位需求复算（⌈箱数÷每层位⌉）、货架组数=⌈需求÷(每层位×层数)⌉、容量≥需求、候选表推荐与数字一致、布局 JSON 契约、**元素重叠(AABB，容差 2mm)**、越界、尺寸标注=实际长度、HTML 运行时零错误、DXF recover 0/0、Excel 结构 |
-| 3 拆零规划 | pod 复算（A/B/C/D 公式）、分组合计=总数、容量≥需求、工位=⌈高峰÷单站⌉、吞吐缺口结论与数字一致、网格对齐（含充电位中心=格点）、异常格 (1,1) 蓝框、**跨产物一致性**（HTML↔Excel：pod 数/工位数/入库站/充电位/库区尺寸） |
+| 3 拆零规划 | pod 复算（A/B/C/D 公式）、分组合计=总数、容量≥需求、工位=⌈高峰÷单站⌉、吞吐缺口结论与数字一致、网格对齐（含充电位中心=格点）、异常格 (1,1) 蓝框、**跨产物一致性**（HTML↔Excel：pod 数/工位数/入库站/充电位/库区尺寸）、**拣货位平面图 Excel**（sheet 结构、货架格数=pod 数、每格货位数、编码格式与唯一性、`P` 数=北侧工位、工作站无合并、货架设置行数=pod 数×每 pod 货位） |
 | 通用（HTML） | 无残留占位符（`__XXX__`）、内联 JS `node --check`、**node 沙箱烟测零运行时错误**、图表初始化次数=预期、图表容器与调用一致、**自包含**（无 http(s) 外链）、ECharts 本地内嵌 |
 | 通用（DXF） | `ezdxf.recover` 0 errors / 0 fixes、图层白名单、实体数、`$EXTMIN/$EXTMAX` 与实际几何一致 |
 | 通用（Excel） | 必需 sheet 齐全、非空、无 NaN/None 文本 |
@@ -35,7 +35,8 @@ run_gates(3, BASE,
                 ('拆零规划报告', '步骤3_拆零拣选规划报告.html', 1)],   # 第三项=预期图表初始化次数
           dxf=['步骤3_拆零拣选布局.dxf'],
           xlsx=('步骤3_拆零拣选规划.xlsx', ['SKU周转箱数', '货架分类规则', '货架需求汇总', '布局方案对比', '布局参数']),
-          layout='step3_layout.json', params='params.json', consistency='step3')
+          layout='step3_layout.json', params='params.json', consistency='step3',
+          layout_xlsx=('步骤3_拣货位平面图.xlsx', 'step3_layout.json', 'params.json'))  # 拣货位平面图 Excel
 ```
 
 - 步骤 1：`html=[(...,3)] + xlsx=...`（无布局/DXF）
@@ -69,7 +70,8 @@ run_gates(3, BASE,
 
 ## 六、与其他文件的关系
 
-- `templates/validators.py`：实现（唯一入口 `run_gates`）
+- `templates/validators.py`：实现（唯一入口 `run_gates`；含 `check_layout_excel`）
+- `templates/layout_excel.py`：拣货位平面图 Excel 生成器（`generate_layout_excel`；其结构由本文件步骤3 清单校验）
 - `references/workflow.md`：各步骤末尾的「校验门」条目
 - `templates/output-specs.md`：HTML/DXF/Excel 的生成规范（自包含、注入点）
 - `SKILL.md`：执行铁律（每步校验）与文件索引

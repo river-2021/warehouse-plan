@@ -172,6 +172,38 @@
     },
     "wall_clearance": 1000
   },
+  "layout_excel": {
+    "enabled": true,
+    "slots_per_pod": null,
+    "prefix": "R",
+    "rack_digits": 3,
+    "slot_digits": 2,
+    "numbering": "south_to_north_west_to_east",
+    "include": {
+      "north": true,
+      "inbound": false,
+      "exception": false
+    },
+    "sheets": {
+      "layout": "拣货位平面图",
+      "settings": "货架设置"
+    },
+    "headers": {
+      "slot": "储位",
+      "rack": "货架"
+    },
+    "style": {
+      "shelf_fill": "F0FDFA",
+      "station_fill": "FFEDD5",
+      "aisle_fill": "F3F4F6",
+      "border": "000000",
+      "font_size": 6,
+      "station_font_size": 16,
+      "col_width": 18,
+      "row_height": 80,
+      "band_row_height": 18
+    }
+  },
   "layers_aci": {
     "WALL": 7,
     "货架": 2,

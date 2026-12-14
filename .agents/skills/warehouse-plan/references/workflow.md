@@ -76,7 +76,7 @@
 
 ## 步骤3：拆零拣选库位规划
 
-**本步产出**：pod 需求与分类、布局方案、布局平面图（HTML）→ 确认后 Excel + DXF。
+**本步产出**：pod 需求与分类、布局方案、布局平面图（HTML）→ 确认后 Excel + DXF + 拣货位平面图 Excel（`layout_excel.enabled`，默认开）。
 
 基本逻辑：先定货位规格与数量 → 再定货架数量 → 最后定布局。
 
@@ -110,12 +110,15 @@
    - **边缘单排列**（可选；决策卡·[阻塞]·可与充电位并轮：启用/不启用两侧的容量、宽度、通道动线数字差异）、**充电位行数与左右分配**（决策卡·[阻塞]：行数→充电能力与单排列 pod 数变化）、**异常处理工位单元**（单问卡·[非阻塞]：数量/位置→工位带变化）均须用户确认
    - 确认结果写入项目 `layout.agv_scheme`（`{"clusters_x": n, "bands": m, "south_rows": 1}`）
    - **方案未确认不出平面图**
-8. 生成货架布局平面图（HTML，含 pod 双层框+X、**网格点锚定 pod 格网并覆盖存储场/通道/入库站排/南间隙/高速路带/两侧充电列（不入墙边净空）**、北侧工位标准模块资产[排队4×3+拣选货架+复核打包带，按甲方图复刻]、**南缘入库站符号[灰框+青X，每 2 格]**、**左右各 1 列边缘区[单排列(底/顶充电位+中间 pod)+1格通道]**（四边墙边各留 `agv.wall_clearance` 净空；充电位方框中心落格点）；生成后校验网格与 pod/入库站对齐）：按 `templates/output-specs.md` 的布局 JSON 契约计算几何，注入 `templates/floorplan-html-template.html` 动态绘制；用户确认后生成 Excel 与 DXF
+8. 生成货架布局平面图（HTML，含 pod 双层框+X、**网格点锚定 pod 格网并覆盖存储场/通道/入库站排/南间隙/高速路带/两侧充电列（不入墙边净空）**、北侧工位标准模块资产[排队4×3+拣选货架+复核打包带，按甲方图复刻]、**南缘入库站符号[灰框+青X，每 2 格]**、**左右各 1 列边缘区[单排列(底/顶充电位+中间 pod)+1格通道]**（四边墙边各留 `agv.wall_clearance` 净空；充电位方框中心落格点）；生成后校验网格与 pod/入库站对齐）：按 `templates/output-specs.md` 的布局 JSON 契约计算几何，注入 `templates/floorplan-html-template.html` 动态绘制；用户确认后生成 Excel 与 DXF，并调用 `templates/layout_excel.py` 生成**拣货位平面图 Excel**（sheet：拣货位平面图[货架格黑框+货位号 R001-01 式；工位 1 普通单元格标 P 不合并；通道灰底] + 货架设置[储位|货架，每（储位,货架）一条记录]，规格见 `templates/output-specs.md`；`layout_excel.enabled=false` 可关闭）
+
+**校验门**：平面图生成后 `run_gates(3, …, html=[(平面图,0)], layout=…, params=…)`；Excel/DXF/拣货位平面图 Excel 生成后再次 `run_gates(3, …, dxf + xlsx + layout + layout_xlsx=('步骤3_拣货位平面图.xlsx', 'step3_layout.json', 'params.json') + consistency='step3')`。
 
 **输出**（HTML + Excel）：
 - 第 6 项全部内容
 - **布局方案对比（自动推导候选 + 推荐 + 用户确认结论）**
 - 货架布局平面图
+- 拣货位平面图 Excel（货架格 + 储位清单，随 Excel/DXF 一起生成）
 
 ## 默认参数表（唯一来源）
 
@@ -150,5 +153,6 @@
 | AGV 方案推导（候选数/最大排组） | agv.scheme_search |
 | 图层名与 ACI 颜色号 | layers_aci |
 | 平面图配色 | colors_html |
+| 拣货位平面图 Excel（开关/每pod货位/编号/包含项/样式） | layout_excel（enabled、slots_per_pod[null→D类每架]、prefix、rack_digits/slot_digits、numbering、include{north,inbound,exception}、sheets、headers、style；生成器 templates/layout_excel.py） |
 
 A 类货架到工作站距离 ≤10m 等**规则性约束**留在 gtp-agv-rules.md，不属于可覆盖数值参数。

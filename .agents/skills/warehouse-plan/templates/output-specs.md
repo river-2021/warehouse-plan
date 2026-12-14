@@ -24,10 +24,25 @@
 
 | Sheet | 内容与列 |
 |---|---|
-| SKU周转箱数 | SKU编码、统计区间、周转期内所需箱数 |
+| SKU周转箱数 | SKU编码、品类、统计区间、周转期内所需箱数 |
 | 货架分类规则 | 类别、货架形式、拣选面、货位/拣选面、货位/货架、存储SKU标准 |
 | 货架需求汇总 | 类别、SKU数、所需货架数（含计算式） |
 | 布局参数 | pod尺寸、单元格尺寸、布局形式、工作站数、高速通道数、总占地长×宽 |
+
+### 步骤3 附加：拣货位平面图.xlsx（`layout_excel.enabled`，默认开）
+
+与规划 Excel/DXF 一起在**平面图确认后**自动生成；生成器 `templates/layout_excel.py`
+（`generate_layout_excel(layout, params, out_path, overrides=None)` 或 CLI），格网由
+`step3_layout.json` 的 `grids` 派生（不写死 pod 数/列数/行数），pod/通道/工位按坐标就近落格，
+混合 3/4 列集群自动支持；参数见 `warehouse-params.json` 的 `layout_excel` 段（可项目覆盖）。
+
+| Sheet | 内容 |
+|---|---|
+| 拣货位平面图 | 标题/说明 2 行 + 格网图：货架 1 格 = 1 个 pod（黑框 + 单元格内为分号分隔的货位号，如 `R001-01;…;R001-24`）；工作站 = 北侧工位模块各 1 个普通单元格（黑框 + `P`，**不合并**）；通道灰底；`inbound`/异常单元默认不画（`layout_excel.include` 可开） |
+| 货架设置 | 字段 `储位`、`货架`；每个（储位，货架）一条记录，共 `pod数 × 每pod货位数` 行，如 `R001-01 | R001` |
+
+- 货位编号：`前缀 + 货架号(3位) - 货位号(2位)`，货架号 `R001…RNNN` 默认**自南向北、自西向东**顺序编码（`layout_excel.numbering` 可改自北向南）；每 pod 货位数默认取 `agv.class_rules.D.per_rack`（可用 `layout_excel.slots_per_pod` 覆盖）
+- 校验门：`run_gates(3, ..., layout_xlsx=('步骤3_拣货位平面图.xlsx', 'step3_layout.json', 'params.json'))`——sheet 结构 / 编号格式与唯一性 / 每架货位数 / `P` 数=北侧工位数 / 工作站无合并 / 与布局 JSON 的 pod 数一致
 
 生成方式：优先 Python + openpyxl 生成 xlsx；环境不可用时退化为每 sheet 一个 CSV，并告知用户。
 

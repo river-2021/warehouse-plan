@@ -12,7 +12,8 @@
               xlsx=('步骤3_拆零拣选规划.xlsx', ['SKU周转箱数','货架分类规则','货架需求汇总','布局方案对比','布局参数']),
               layout='step3_layout.json',
               params='params.json',
-              consistency='step3')
+              consistency='step3',
+              layout_xlsx=('步骤3_拣货位平面图.xlsx', 'step3_layout.json', 'params.json'))
 
 有任何 blockers → 打印失败详情、写 stepN_validation.json、以非零码退出（阻塞后续步骤/交付）。
 """
@@ -430,10 +431,105 @@ def check_consistency(html_path, xlsx_path, layout_path):
     return errs, warns, infos
 
 
+# ══════════ 拣货位平面图 Excel（步骤3 附加产物） ══════════
+
+def check_layout_excel(path, layout_path, params_path=None):
+    """拣货位平面图 Excel 校验：sheet 结构 / 编号 / 行数 / 工位数 / 与布局 JSON 一致。"""
+    errs, warns, infos = [], [], []
+    p = pathlib.Path(path)
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    from layout_excel import resolve_options  # noqa: E402
+    try:
+        from openpyxl import load_workbook
+        wb = load_workbook(p, data_only=True)
+    except Exception as e:  # noqa: BLE001
+        return [f'{p.name}: Excel 读取失败（{e}）'], warns, infos
+    try:
+        P = None
+        if params_path and pathlib.Path(params_path).exists():
+            from params_loader import load_params
+            P = load_params(params_path)
+        opt = resolve_options(P)
+    except Exception as e:  # noqa: BLE001
+        return [f'{p.name}: 参数解析失败（{e}）'], warns, infos
+    S, prefix, rd, sd = opt['slots_per_pod'], opt['prefix'], opt['rack_digits'], opt['slot_digits']
+    try:
+        layout = json.loads(pathlib.Path(layout_path).read_text(encoding='utf-8'))
+    except Exception as e:  # noqa: BLE001
+        return [f'{p.name}: 布局 JSON 读取失败（{e}）'], warns, infos
+
+    pods = sum(max(1, int(r.get('bays', 1) or 1)) for r in layout.get('racks', [])
+               if r.get('kind') == 'pod')
+    north = sum(1 for s in layout.get('stations', []) if s.get('kind') == 'north')
+    inbound = sum(1 for s in layout.get('stations', []) if s.get('kind') == 'inbound')
+    exceptions = len(layout.get('exceptions', []))
+    exp_p = (north if opt['include'].get('north', True) else 0) \
+        + (inbound if opt['include'].get('inbound', False) else 0) \
+        + (exceptions if opt['include'].get('exception', False) else 0)
+
+    for key, sheet in (('layout', opt['sheets']['layout']), ('settings', opt['sheets']['settings'])):
+        if sheet not in wb.sheetnames:
+            errs.append(f'{p.name}: 缺少 sheet「{sheet}」')
+    if errs:
+        return errs, warns, infos
+
+    # ── 拣货位平面图 ──
+    ws = wb[opt['sheets']['layout']]
+    code = re.escape(prefix) + rf'\d{{{rd}}}-\d{{{sd}}}'
+    cell_re = re.compile(rf'^{code}(;{code})*$')
+    p_cells, pod_cells = [], []
+    for row in ws.iter_rows():
+        for c in row:
+            if c.value == 'P':
+                p_cells.append(c.coordinate)
+            elif isinstance(c.value, str) and cell_re.match(c.value.strip()):
+                pod_cells.append(c)
+    if len(p_cells) != exp_p:
+        errs.append(f'{p.name}: 工位 P 单元格 {len(p_cells)} ≠ 预期 {exp_p}（北侧 {north}）')
+    for mr in ws.merged_cells.ranges:
+        for pc in p_cells:
+            cell = ws[pc]
+            if mr.min_row <= cell.row <= mr.max_row and mr.min_col <= cell.column <= mr.max_col:
+                errs.append(f'{p.name}: 工位单元格 {pc} 位于合并区 {mr}（工作站不得合并）')
+                break
+    if len(pod_cells) != pods:
+        errs.append(f'{p.name}: 货架单元格 {len(pod_cells)} ≠ 布局 pod 数 {pods}')
+    bad_slot = [c.coordinate for c in pod_cells if len(c.value.strip().split(';')) != S]
+    if bad_slot:
+        errs.append(f'{p.name}: 货架单元格货位数 ≠ {S}：{bad_slot[:3]}')
+
+    # ── 货架设置 ──
+    ws2 = wb[opt['sheets']['settings']]
+    hdr = [ws2.cell(1, 1).value, ws2.cell(1, 2).value]
+    if hdr != [opt['headers']['slot'], opt['headers']['rack']]:
+        errs.append(f'{p.name}: 货架设置表头 {hdr} ≠ [{opt["headers"]["slot"]}, {opt["headers"]["rack"]}]')
+    n_rows = pods * S
+    if ws2.max_row != n_rows + 1:
+        errs.append(f'{p.name}: 货架设置行数 {ws2.max_row - 1} ≠ {n_rows}（{pods}×{S}）')
+    per_rack, seen = {}, set()
+    for row in ws2.iter_rows(min_row=2, values_only=False):
+        v, r_ = row[0].value, row[1].value
+        m = re.fullmatch(rf'({code})', str(v or ''))
+        if not m or str(r_ or '') != m.group(1).split('-')[0]:
+            errs.append(f'{p.name}: 货架设置记录非法：{v} | {r_}（第 {row[0].row} 行）')
+            if len(errs) > 8:
+                break
+            continue
+        per_rack[str(r_)] = per_rack.get(str(r_), 0) + 1
+        seen.add(m.group(1))
+    wrong_racks = {k: v for k, v in per_rack.items() if v != S}
+    if wrong_racks:
+        errs.append(f'{p.name}: 货架货位数异常（应为 {S}）：{dict(list(wrong_racks.items())[:3])}')
+    if len(seen) != n_rows:
+        errs.append(f'{p.name}: 储位编码不唯一或缺失：{len(seen)}/{n_rows}')
+    infos.append(f'{p.name}: 货架 {pods} × {S} 位 = {n_rows} 行；P {len(p_cells)}；储位 {sorted(seen)[0]}…{sorted(seen)[-1]}')
+    return errs, warns, infos
+
+
 # ══════════ 汇总执行 ══════════
 
 def run_gates(step, base, html=None, dxf=None, xlsx=None, layout=None, params=None,
-              consistency=None, write=True):
+              consistency=None, layout_xlsx=None, write=True):
     """执行某一步的全部校验门。
 
     html: [(名称, 路径, 预期图表初始化次数|None), ...]
@@ -442,6 +538,7 @@ def run_gates(step, base, html=None, dxf=None, xlsx=None, layout=None, params=No
     layout: 布局 JSON 路径（步骤2/3）
     params: 项目 params.json 路径（配合 layout）
     consistency: 提供 'step2'/'step3' 时跨产物核对（需要 html[0] 与 xlsx）
+    layout_xlsx: (拣货位平面图 Excel 路径, 布局 JSON 路径, params 路径) 或 None（步骤3 附加产物）
     返回报告 dict；存在 blockers 时写文件后 raise SystemExit(1)。
     """
     base = pathlib.Path(base)
@@ -466,6 +563,11 @@ def run_gates(step, base, html=None, dxf=None, xlsx=None, layout=None, params=No
             *check_layout_json(base / layout, base / params if params else None))
     if consistency and html and xlsx:
         add('一致性', '跨产物', *check_consistency(base / html[0][1], base / xlsx[0], base / (layout or '')))
+    if layout_xlsx:
+        lx_path, lx_layout, lx_params = layout_xlsx
+        add('布局Excel', pathlib.Path(lx_path).name,
+            *check_layout_excel(base / lx_path, base / lx_layout,
+                                base / lx_params if lx_params else None))
 
     report['ok'] = not report['blockers']
     out = base / f'step{step}_validation.json'
@@ -502,6 +604,8 @@ if __name__ == '__main__':
     ap.add_argument('--sheets', nargs='*', default=[])
     ap.add_argument('--layout')
     ap.add_argument('--params')
+    ap.add_argument('--layout_xlsx', nargs='*', default=[],
+                    help='拣货位平面图 Excel：xlsx路径 布局JSON路径 [params路径]')
     a = ap.parse_args()
     hs = []
     for spec in a.html:
@@ -509,6 +613,8 @@ if __name__ == '__main__':
         name, path = parts[0], parts[1]
         charts = int(parts[2]) if len(parts) > 2 and parts[2] not in ('', 'none') else None
         hs.append((name, path, charts))
+    lx = (a.layout_xlsx[0], a.layout_xlsx[1],
+          a.layout_xlsx[2] if len(a.layout_xlsx) > 2 else None) if len(a.layout_xlsx) >= 2 else None
     run_gates(a.step, a.base, html=hs, dxf=a.dxf,
               xlsx=(a.xlsx, a.sheets) if a.xlsx else None,
-              layout=a.layout, params=a.params)
+              layout=a.layout, params=a.params, layout_xlsx=lx)
